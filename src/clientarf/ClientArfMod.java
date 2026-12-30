@@ -7,6 +7,7 @@ import clientarf.core.ArfCamera;
 import clientarf.core.ArfKeybinds;
 import clientarf.core.ArfSettings;
 import clientarf.core.ArfUtils;
+import clientarf.features.ArfAntiAfk;
 import clientarf.features.ArfAntiGrief;
 import clientarf.features.ArfAutoDrill;
 import clientarf.features.ArfAutoPilot;
@@ -20,6 +21,7 @@ import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPowerFixer;
 import clientarf.features.ArfTransportScan;
 import clientarf.ui.ArfActionLogDialog;
+import clientarf.ui.ArfAutoTransferDialog;
 import clientarf.ui.ArfChatCoordsHud;
 import clientarf.ui.ArfCommandDialog;
 import clientarf.ui.ArfCoreItemsHud;
@@ -30,6 +32,7 @@ import clientarf.ui.ArfMapInfoDialog;
 import clientarf.ui.ArfProductionAnalyzer;
 import clientarf.ui.ArfQuickSchemHud;
 import clientarf.ui.ArfSettingsDialog;
+import clientarf.ui.ArfUnitHoverHud;
 import clientarf.ui.ArfUnitPickerDialog;
 import clientarf.ui.ArfWaveInfoDialog;
 import mindustry.Vars;
@@ -48,12 +51,14 @@ public class ClientArfMod extends Mod {
     private ArfUnitPickerDialog unitDialog;
     private ArfActionLogDialog logDialog;
     private ArfCommandDialog cmdDialog;
+    private ArfAutoTransferDialog autoTransferDialog;
     private ArfSettingsDialog settingsDialog;
     private ArfHudPanel hudPanel;
     private ArfCoreItemsHud coreItemsHud;
     private ArfChatCoordsHud chatCoordsHud;
     private ArfProductionAnalyzer prodAnalyzer;
     private ArfQuickSchemHud quickSchemHud;
+    private ArfUnitHoverHud unitHoverHud;
 
     private ArfKeybinds.Actions keyActions;
 
@@ -101,6 +106,8 @@ public class ClientArfMod extends Mod {
     }
 
     private void onClientLoad() {
+        ArfSettings.applySchematicLimit();
+
         waveDialog = new ArfWaveInfoDialog();
         mapDialog = new ArfMapInfoDialog();
         findDialog = new ArfFindDialog();
@@ -108,14 +115,16 @@ public class ClientArfMod extends Mod {
         unitDialog = new ArfUnitPickerDialog();
         logDialog = new ArfActionLogDialog();
         cmdDialog = new ArfCommandDialog();
-        settingsDialog = new ArfSettingsDialog();
+        autoTransferDialog = new ArfAutoTransferDialog();
+        settingsDialog = new ArfSettingsDialog(() -> autoTransferDialog.show());
         chatCoordsHud = new ArfChatCoordsHud();
         prodAnalyzer = new ArfProductionAnalyzer();
         quickSchemHud = new ArfQuickSchemHud();
+        unitHoverHud = new ArfUnitHoverHud();
 
         hudPanel = new ArfHudPanel(
             waveDialog, mapDialog, findDialog, logicDialog,
-            unitDialog, logDialog, cmdDialog, settingsDialog, chatCoordsHud, prodAnalyzer
+            unitDialog, logDialog, cmdDialog, autoTransferDialog, settingsDialog, chatCoordsHud, prodAnalyzer
         );
         hudPanel.build(Vars.ui.hudGroup);
 
@@ -125,6 +134,7 @@ public class ClientArfMod extends Mod {
         chatCoordsHud.build(Vars.ui.hudGroup);
         prodAnalyzer.build(Vars.ui.hudGroup);
         quickSchemHud.build(Vars.ui.hudGroup);
+        unitHoverHud.build(Vars.ui.hudGroup);
         ArfAutoDrill.build(Vars.ui.hudGroup);
         clientarf.ui.ArfPlayerListEnhancer.build(Vars.ui.hudGroup);
         clientarf.features.ArfAutoRestart.init();
@@ -186,6 +196,7 @@ public class ClientArfMod extends Mod {
             public void stopAutopilot() {
                 ArfAutoPilot.stop();
                 ArfAutoDrill.cancel();
+                ArfAutoTransfer.stopMapPicker();
                 ArfCamera.reset();
             }
 
@@ -271,6 +282,18 @@ public class ClientArfMod extends Mod {
             }
 
             @Override
+            public void toggleMassDrivers() {
+                ArfSettings.showMassDrivers = !ArfSettings.showMassDrivers;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Пути катапульт: " + (ArfSettings.showMassDrivers ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            }
+
+            @Override
+            public void toggleFreeCamera() {
+                ArfCamera.toggleFreeCamera();
+            }
+
+            @Override
             public void resetCamera() {
                 ArfCamera.reset();
                 ArfUtils.toast("[lightgray]Камера сброшена");
@@ -281,6 +304,7 @@ public class ClientArfMod extends Mod {
     }
 
     private void onWorldLoad() {
+        ArfSettings.applySchematicLimit();
         ArfCamera.reset();
         ArfOverlays.clear();
         ArfMarkers.clear();
@@ -290,6 +314,7 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.reset();
         ArfAutoShoot.reset();
         ArfAutoPilot.reset();
+        ArfAntiAfk.reset();
         ArfPowerFixer.reset();
         ArfAntiGrief.clear();
         ArfAntiGrief.snapshotWorld();
@@ -315,6 +340,7 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.update();
         ArfAutoShoot.update();
         ArfAutoPilot.update();
+        ArfAntiAfk.update();
         ArfAutoDrill.update();
         clientarf.ui.ArfPlayerListEnhancer.update();
         if (prodAnalyzer != null) prodAnalyzer.update();
@@ -327,7 +353,7 @@ public class ClientArfMod extends Mod {
     /** Гасит инерцию/скольжение юнита сразу после отпускания клавиш движения. */
     private void updateNoUnitSlide() {
         if (!ArfSettings.noUnitSlide || !Vars.state.isGame() || Vars.state.isPaused()) return;
-        if (ArfAutoPilot.isActive() || Vars.player == null || Vars.player.dead()) return;
+        if (ArfAutoPilot.isActive() || ArfCamera.isFreeCamera() || Vars.player == null || Vars.player.dead()) return;
 
         mindustry.gen.Unit unit = Vars.player.unit();
         if (unit == null || unit.dead() || unit instanceof mindustry.gen.BlockUnitUnit) return;

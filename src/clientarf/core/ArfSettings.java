@@ -39,6 +39,9 @@ public final class ArfSettings {
     public static boolean powerFixerContinuous = false;
     public static boolean noUnitSlide = false;
     public static boolean autoRestartOnModChange = true;
+    public static boolean antiAfk = false;
+    public static boolean unlimitedSchematics = true;
+    public static boolean showUnitHoverHud = true;
 
     // Panel visibility
     public static boolean panelVisible = true;
@@ -69,8 +72,16 @@ public final class ArfSettings {
         powerFixerContinuous = getBool("power-fixer-loop", false);
         noUnitSlide = getBool("no-unit-slide", false);
         autoRestartOnModChange = getBool("auto-restart-mods", true);
+        antiAfk = getBool("anti-afk", false);
+        unlimitedSchematics = getBool("unlimited-schematics", true);
+        showUnitHoverHud = getBool("unit-hover-hud", true);
 
         panelVisible = getBool("panel-visible", true);
+        applySchematicLimit();
+    }
+
+    public static void applySchematicLimit() {
+        Vars.maxSchematicSize = unlimitedSchematics ? 1000 : 64;
     }
 
     public static void saveToggles() {
@@ -96,7 +107,11 @@ public final class ArfSettings {
         put("power-fixer-loop", powerFixerContinuous);
         put("no-unit-slide", noUnitSlide);
         put("auto-restart-mods", autoRestartOnModChange);
+        put("anti-afk", antiAfk);
+        put("unlimited-schematics", unlimitedSchematics);
+        put("unit-hover-hud", showUnitHoverHud);
         put("panel-visible", panelVisible);
+        applySchematicLimit();
     }
 
     public static boolean getBool(String key, boolean def) {
@@ -137,9 +152,22 @@ public final class ArfSettings {
     public static boolean transferFromCores() { return getBool("transfer-from-cores", true); }
     public static boolean transferFromContainers() { return getBool("transfer-from-containers", true); }
     public static int transferMinCoreItems() { return getInt("transfer-min-core", 100); }
-    public static int transferDelayTicks() { return Mathf.clamp(getInt("transfer-delay", 45), 10, 180); }
-    public static int transferMinAmount() { return Mathf.clamp(getInt("transfer-min-amount", 5), 1, 100); }
+    public static int transferDelayTicks() { return Mathf.clamp(getInt("transfer-delay", 30), 5, 180); }
+    public static int transferActionsPerCycle() { return Mathf.clamp(getInt("transfer-actions-cycle", 3), 1, 10); }
+    public static int transferMinAmount() { return Mathf.clamp(getInt("transfer-min-amount", 1), 1, 100); }
     public static boolean transferDebug() { return getBool("transfer-debug", false); }
+    public static boolean transferTargetTurrets() { return getBool("transfer-t-turrets", true); }
+    public static boolean transferTargetCrafters() { return getBool("transfer-t-crafters", true); }
+    public static boolean transferTargetGenerators() { return getBool("transfer-t-generators", true); }
+    public static boolean transferTargetProjectors() { return getBool("transfer-t-projectors", true); }
+    public static boolean transferTargetUnits() { return getBool("transfer-t-units", true); }
+    public static boolean transferTargetDrivers() { return getBool("transfer-t-drivers", true); }
+    public static boolean transferOnlySelected() { return getBool("transfer-only-selected", false); }
+    public static boolean transferTowerDefense() { return getBool("transfer-td-mode", false); }
+
+    // Anti-AFK settings
+    public static int antiAfkSeconds() { return Mathf.clamp(getInt("anti-afk-sec", 50), 15, 180); }
+    public static int antiAfkMode() { return Mathf.clamp(getInt("anti-afk-mode", 0), 0, 2); } // 0=движение+выстрел, 1=движение, 2=выстрел
 
     // Auto-shoot settings
     public static int autoShootOverrange() { return Mathf.clamp(getInt("autoshoot-overrange", 0), -50, 50); }

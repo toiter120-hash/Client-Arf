@@ -671,17 +671,19 @@ public final class ArfOverlays {
         font.setUseIntegerPositions(false);
         float prevScaleX = font.getData().scaleX;
         float prevScaleY = font.getData().scaleY;
-        font.getData().setScale(0.18f);
+        font.getData().setScale(0.19f);
 
+        Color boostCol = Color.valueOf("7dd3fc");
         Seq<Building> buildings = Vars.player.team().data().buildings;
         for (int i = 0; i < buildings.size; i++) {
             Building b = buildings.get(i);
             if (!bounds.contains(b.x, b.y)) continue;
-            if (!(b.block instanceof GenericCrafter || b.block instanceof Drill || b.block instanceof PowerGenerator)) continue;
 
-            float eff = b.efficiencyScale();
+            float eff = computeRealEfficiency(b);
+            if (eff < 0f) continue;
+
             int pct = Mathf.round(eff * 100f);
-            Color col = pct >= 95 ? Pal.heal : (pct >= 40 ? Pal.accent : Pal.remove);
+            Color col = pct >= 110 ? boostCol : (pct >= 90 ? Pal.heal : (pct >= 40 ? Pal.accent : Pal.remove));
             font.setColor(col);
             font.draw(pct + "%", b.x, b.y + b.block.size * Vars.tilesize * 0.45f, 0f, Align.center, false);
         }
@@ -690,6 +692,30 @@ public final class ArfOverlays {
         font.getData().setScale(prevScaleX, prevScaleY);
         font.setUseIntegerPositions(prevInt);
         Draw.reset();
+    }
+
+    /** Вычисляет реальную рабочую эффективность блока с учётом питания, ресурсов, ускорителей и жидкостного буста. */
+    private static float computeRealEfficiency(Building b) {
+        if (b instanceof PowerGenerator.GeneratorBuild gb) {
+            return Math.max(0f, gb.productionEfficiency * gb.timeScale());
+        }
+        if (b instanceof Drill.DrillBuild db) {
+            if (db.dominantItems <= 0 || db.dominantItem == null) return 0f;
+            if (db.items != null && db.items.get(db.dominantItem) >= db.block.itemCapacity) return 0f;
+            Drill d = (Drill) db.block;
+            float liquidBoost = db.optionalEfficiency > 0.01f
+                ? Mathf.lerp(1f, d.liquidBoostIntensity * d.liquidBoostIntensity, db.optionalEfficiency)
+                : 1f;
+            return Math.max(0f, db.efficiency * liquidBoost * db.timeScale());
+        }
+        if (b.block instanceof GenericCrafter
+            || b.block instanceof mindustry.world.blocks.production.Separator
+            || b.block instanceof mindustry.world.blocks.production.Pump
+            || b.block instanceof mindustry.world.blocks.units.UnitBlock
+            || b.block instanceof mindustry.world.blocks.units.UnitAssembler) {
+            return Math.max(0f, b.efficiency * b.timeScale() * b.efficiencyScale());
+        }
+        return -1f;
     }
 
     private static void drawUnitBars(Rect bounds) {

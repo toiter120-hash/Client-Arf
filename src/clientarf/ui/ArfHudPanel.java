@@ -14,6 +14,7 @@ import clientarf.core.ArfSettings;
 import clientarf.core.ArfUtils;
 import clientarf.features.ArfAutoDrill;
 import clientarf.features.ArfAutoPilot;
+import clientarf.features.ArfAutoTransfer;
 import clientarf.features.ArfChatCoords;
 import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPowerFixer;
@@ -45,6 +46,7 @@ public class ArfHudPanel {
     private final ArfUnitPickerDialog unitDialog;
     private final ArfActionLogDialog logDialog;
     private final ArfCommandDialog cmdDialog;
+    private final ArfAutoTransferDialog autoTransferDialog;
     private final ArfSettingsDialog settingsDialog;
     private final ArfChatCoordsHud chatCoordsHud;
     private final ArfProductionAnalyzer prodAnalyzer;
@@ -63,6 +65,7 @@ public class ArfHudPanel {
         ArfUnitPickerDialog unitDialog,
         ArfActionLogDialog logDialog,
         ArfCommandDialog cmdDialog,
+        ArfAutoTransferDialog autoTransferDialog,
         ArfSettingsDialog settingsDialog,
         ArfChatCoordsHud chatCoordsHud,
         ArfProductionAnalyzer prodAnalyzer
@@ -74,6 +77,7 @@ public class ArfHudPanel {
         this.unitDialog = unitDialog;
         this.logDialog = logDialog;
         this.cmdDialog = cmdDialog;
+        this.autoTransferDialog = autoTransferDialog;
         this.settingsDialog = settingsDialog;
         this.chatCoordsHud = chatCoordsHud;
         this.prodAnalyzer = prodAnalyzer;
@@ -206,9 +210,10 @@ public class ArfHudPanel {
                 ArfSettings.saveToggles();
             });
             row.row();
-            toggleIcon(row, Icon.export, "Линии массовых драйверов", () -> ArfSettings.showMassDrivers, () -> {
+            toggleIcon(row, Icon.export, "Пути катапульт / массовых драйверов (Alt+J)", () -> ArfSettings.showMassDrivers, () -> {
                 ArfSettings.showMassDrivers = !ArfSettings.showMassDrivers;
                 ArfSettings.saveToggles();
+                ArfUtils.toast("Пути катапульт: " + (ArfSettings.showMassDrivers ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
             toggleIcon(row, Icon.waves, "Пути вражеских волн", () -> ArfSettings.showSpawnPaths, () -> {
                 ArfSettings.showSpawnPaths = !ArfSettings.showSpawnPaths;
@@ -218,7 +223,7 @@ public class ArfHudPanel {
                 ArfSettings.showBlockEfficiency = !ArfSettings.showBlockEfficiency;
                 ArfSettings.saveToggles();
             });
-            toggleIcon(row, Icon.units, "Полосы HP и щитов юнитов", () -> ArfSettings.showUnitBars, () -> {
+            toggleIcon(row, Icon.units, "Полосы HP и щитов над юнитами", () -> ArfSettings.showUnitBars, () -> {
                 ArfSettings.showUnitBars = !ArfSettings.showUnitBars;
                 ArfSettings.saveToggles();
             });
@@ -231,18 +236,23 @@ public class ArfHudPanel {
         // 3. Автоматизация (8 кнопок)
         panel.add("[lightgray]Автоматизация").left().padBottom(2f).row();
         panel.table(row -> {
-            toggleIcon(row, Icon.hammer, "Автостройка (Alt+B)", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.BUILD,
+            toggleIcon(row, Icon.hammer, "Автостройка своих построек (ближние → дальние, Alt+B)", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.BUILD,
                 () -> ArfAutoPilot.toggleMode(ArfAutoPilot.Mode.BUILD));
             toggleIcon(row, Icon.pick, "Автокопание (Alt+M)", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.MINE,
                 () -> ArfAutoPilot.toggleMode(ArfAutoPilot.Mode.MINE));
             actionIcon(row, Icon.filter, "Фильтр руд автокопания", mineFilterDialog::show);
             toggleIcon(row, Icon.wrench, "Авторемонт зданий", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.REPAIR,
                 () -> ArfAutoPilot.toggleMode(ArfAutoPilot.Mode.REPAIR));
-            toggleIcon(row, Icon.box, "Умный автоперенос (Alt+T)", () -> ArfSettings.autoTransfer, () -> {
-                ArfSettings.autoTransfer = !ArfSettings.autoTransfer;
-                ArfSettings.saveToggles();
-                ArfUtils.toast("Автоперенос: " + (ArfSettings.autoTransfer ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
-            });
+            toggleIcon(row, Icon.box, "Умное автозаполнение (ЛКМ — окно настроек, Shift+ЛКМ / Alt+T — вкл/выкл)",
+                () -> ArfSettings.autoTransfer || ArfAutoTransfer.isPickingOnMap(), () -> {
+                    if (Core.input.shift()) {
+                        ArfSettings.autoTransfer = !ArfSettings.autoTransfer;
+                        ArfSettings.saveToggles();
+                        ArfUtils.toast("Автозаполнение: " + (ArfSettings.autoTransfer ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+                    } else {
+                        autoTransferDialog.show();
+                    }
+                });
             toggleIcon(row, Icon.commandAttack, "Умная автострельба (Alt+Q)", () -> ArfSettings.autoShoot, () -> {
                 ArfSettings.autoShoot = !ArfSettings.autoShoot;
                 ArfSettings.saveToggles();
@@ -255,8 +265,8 @@ public class ArfHudPanel {
             });
         }).left().padBottom(5f).row();
 
-        // 4. Логистика и стройка
-        panel.add("[lightgray]Логистика и стройка").left().padBottom(2f).row();
+        // 4. Логистика, камера и управление (7 кнопок)
+        panel.add("[lightgray]Логистика и управление").left().padBottom(2f).row();
         panel.table(row -> {
             toggleIcon(row, Icon.terrain, "Авторасстановка буров и конвейеров (Alt+D)",
                 ArfAutoDrill::isActive, () -> {
@@ -274,10 +284,17 @@ public class ArfHudPanel {
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Быстрые схемы: " + (ArfSettings.showQuickSchems ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
+            toggleIcon(row, Icon.move, "Свободная камера: юнит стоит, камера движется; Shift — быстро + юнит к камере (Alt+F)",
+                ArfCamera::isFreeCamera, ArfCamera::toggleFreeCamera);
             toggleIcon(row, Icon.lock, "Без скольжения юнита после остановки (Alt+S)", () -> ArfSettings.noUnitSlide, () -> {
                 ArfSettings.noUnitSlide = !ArfSettings.noUnitSlide;
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Без скольжения юнита: " + (ArfSettings.noUnitSlide ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            });
+            toggleIcon(row, Icon.play, "Анти-АФК: движение/выстрел при простое (" + ArfSettings.antiAfkSeconds() + "с)", () -> ArfSettings.antiAfk, () -> {
+                ArfSettings.antiAfk = !ArfSettings.antiAfk;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Анти-АФК (" + ArfSettings.antiAfkSeconds() + "с): " + (ArfSettings.antiAfk ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
         }).left().padBottom(5f).row();
 
@@ -304,8 +321,10 @@ public class ArfHudPanel {
                 int coords = ArfChatCoords.all().size;
                 int alerts = ArfOverlays.getBaseAlerts().size;
                 StringBuilder sb = new StringBuilder(ap);
-                if (coords > 0) sb.append("  [#7dd3fc]Чат: ").append(coords);
-                if (alerts > 0) sb.append("  [scarlet]Тревоги: ").append(alerts);
+                if (ArfCamera.isFreeCamera()) sb.append("  [#7dd3fc]Камера");
+                if (ArfSettings.antiAfk) sb.append("  [lime]АФК");
+                if (coords > 0) sb.append("  [#7dd3fc]Чат:").append(coords);
+                if (alerts > 0) sb.append("  [scarlet]!").append(alerts);
                 return sb.toString();
             }).left().growX();
 
@@ -322,6 +341,7 @@ public class ArfHudPanel {
             status.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, HDR_ICON_SIZE, () -> {
                 ArfAutoPilot.stop();
                 ArfAutoDrill.cancel();
+                ArfAutoTransfer.stopMapPicker();
                 ArfCamera.reset();
             }).size(HDR_BTN_SIZE).pad(1f).tooltip("Остановить автопилот и сбросить камеру (Alt+X)");
         }).growX();

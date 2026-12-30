@@ -13,9 +13,11 @@ import mindustry.ui.dialogs.BaseDialog;
 public class ArfSettingsDialog extends BaseDialog {
     private int tab = 0;
     private final Table body = new Table();
+    private final Runnable openAutoTransfer;
 
-    public ArfSettingsDialog() {
+    public ArfSettingsDialog(Runnable openAutoTransfer) {
         super(Core.bundle.get("arf.settings.title", "Настройки Client-Arf"));
+        this.openAutoTransfer = openAutoTransfer;
         addCloseButton();
 
         cont.table(tabs -> {
@@ -53,10 +55,11 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Зоны ускорителей MI2", ArfSettings.showOverdrives, v -> ArfSettings.showOverdrives = v);
         addToggle("Зоны хилок и регенераторов MI2 (Alt+E)", ArfSettings.showMenderZones, v -> ArfSettings.showMenderZones = v);
         addToggle("Линии от процессоров к юнитам (Alt+V)", ArfSettings.showLogicUnitLines, v -> ArfSettings.showLogicUnitLines = v);
-        addToggle("Анимированные линии массовых драйверов", ArfSettings.showMassDrivers, v -> ArfSettings.showMassDrivers = v);
+        addToggle("Пути катапульт / массовых драйверов (Alt+J)", ArfSettings.showMassDrivers, v -> ArfSettings.showMassDrivers = v);
         addToggle("Пути вражеских волн и зоны высадки", ArfSettings.showSpawnPaths, v -> ArfSettings.showSpawnPaths = v);
         addToggle("Проценты эффективности блоков (%)", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
-        addToggle("Полосы здоровья и щитов юнитов", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
+        addToggle("Полосы здоровья и щитов над юнитами", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
+        addToggle("Карточка HP и щита юнита справа при наведении", ArfSettings.showUnitHoverHud, v -> ArfSettings.showUnitHoverHud = v);
         addToggle("Окно ресурсов ядра вверху экрана", ArfSettings.showCoreHud, v -> ArfSettings.showCoreHud = v);
         addToggle("Скан лент и труб при наведении (Alt+L)", ArfSettings.showTransportScan, v -> ArfSettings.showTransportScan = v);
         addToggle("Панель быстрых схем (Alt+Z)", ArfSettings.showQuickSchems, v -> ArfSettings.showQuickSchems = v);
@@ -69,13 +72,30 @@ public class ArfSettingsDialog extends BaseDialog {
     }
 
     private void buildAutomationTab() {
-        body.add("[accent]Умный автоперенос").left().padBottom(4f).row();
-        addToggle("Включить автоперенос", ArfSettings.autoTransfer, v -> ArfSettings.autoTransfer = v);
-        addToggle("Брать ресурсы из ядер", ArfSettings.transferFromCores(), v -> ArfSettings.put("transfer-from-cores", v));
-        addToggle("Брать ресурсы из контейнеров/хранилищ", ArfSettings.transferFromContainers(), v -> ArfSettings.put("transfer-from-containers", v));
-        addToggle("Подсветка целей автопереноса (отладка)", ArfSettings.transferDebug(), v -> ArfSettings.put("transfer-debug", v));
-        addSlider("Минимальный запас в ядре", ArfSettings.transferMinCoreItems(), 0, 1000, 50, v -> ArfSettings.put("transfer-min-core", v));
-        addSlider("Задержка переноса (тики)", ArfSettings.transferDelayTicks(), 10, 120, 5, v -> ArfSettings.put("transfer-delay", v));
+        body.add("[accent]Умное автозаполнение").left().padBottom(4f).row();
+        if (openAutoTransfer != null) {
+            body.button("Открыть окно настроек автозаполнения (категории, карта, TD)", () -> {
+                hide();
+                openAutoTransfer.run();
+            }).growX().height(38f).padBottom(6f).row();
+        }
+        addToggle("Включить автозаполнение", ArfSettings.autoTransfer, v -> ArfSettings.autoTransfer = v);
+        addToggle("Режим Tower Defense (Хранилище → Ядро)", ArfSettings.transferTowerDefense(), v -> ArfSettings.put("transfer-td-mode", v));
+        addSlider("Взаимодействий за цикл", ArfSettings.transferActionsPerCycle(), 1, 10, 1, v -> ArfSettings.put("transfer-actions-cycle", v));
+        addSlider("Задержка переноса (тики)", ArfSettings.transferDelayTicks(), 5, 120, 5, v -> ArfSettings.put("transfer-delay", v));
+
+        body.add("[accent]Система Анти-АФК").left().padTop(10f).padBottom(4f).row();
+        addToggle("Включить Анти-АФК (защита от кика за простой)", ArfSettings.antiAfk, v -> ArfSettings.antiAfk = v);
+        addSlider("Порог простоя Анти-АФК (сек)", ArfSettings.antiAfkSeconds(), 15, 180, 5, v -> ArfSettings.put("anti-afk-sec", v));
+        body.table(afkRow -> {
+            afkRow.add("Действие Анти-АФК:").left().padRight(8f);
+            String[] names = {"Движение + выстрел", "Только движение", "Только выстрел"};
+            for (int m = 0; m < names.length; m++) {
+                final int modeVal = m;
+                afkRow.button(names[m], Styles.togglet, () -> ArfSettings.put("anti-afk-mode", modeVal))
+                    .checked(b -> ArfSettings.antiAfkMode() == modeVal).height(32f).padRight(4f);
+            }
+        }).left().padBottom(6f).row();
 
         body.add("[accent]Умная автострельба").left().padTop(10f).padBottom(4f).row();
         addToggle("Включить автострельбу (Space+ЛКМ = захват цели)", ArfSettings.autoShoot, v -> ArfSettings.autoShoot = v);
@@ -91,6 +111,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addSlider("Качество оптимизации буров", ArfSettings.autoDrillQuality(), 1, 5, 1, v -> ArfSettings.put("autodrill-quality", v));
 
         body.add("[accent]Прочая автоматизация и клиент").left().padTop(10f).padBottom(4f).row();
+        addToggle("Снять лимит размера копирования схем (до 1000×1000)", ArfSettings.unlimitedSchematics, v -> ArfSettings.unlimitedSchematics = v);
         addSlider("Радиус полёта за игроком (тайлы)", ArfSettings.assistFollowRadius(), 2, 30, 1, v -> ArfSettings.put("assist-follow-radius", v));
         addToggle("Автоперезапуск игры после изменения модов", ArfSettings.autoRestartOnModChange, v -> ArfSettings.autoRestartOnModChange = v);
         addToggle("Отключить скольжение юнита после остановки (Alt+S)", ArfSettings.noUnitSlide, v -> ArfSettings.noUnitSlide = v);
@@ -136,6 +157,8 @@ public class ArfSettingsDialog extends BaseDialog {
 
     private void buildHotkeysTab() {
         addHotkey("CapsLock", "Показать / скрыть HUD-панель Client-Arf");
+        addHotkey("Alt + F", "Свободная камера (юнит стоит; Shift — быстро + юнит летит к камере)");
+        addHotkey("Shift + WASD", "Свободный обзор камерой во время Ассиста и автопилота (без дёрганья юнита)");
         addHotkey("Ctrl + K", "Открыть командную строку Client-Arf");
         addHotkey("Ctrl + F", "Быстрый поиск блока или руды");
         addHotkey("Ctrl + Shift + F", "Поиск по коду процессоров");
@@ -149,9 +172,10 @@ public class ArfSettingsDialog extends BaseDialog {
         addHotkey("Alt + Y", "Вкл/выкл радиус союзных турелей");
         addHotkey("Alt + E", "Вкл/выкл зоны хилок и регенераторов MI2");
         addHotkey("Alt + V", "Вкл/выкл линии от процессоров к юнитам");
-        addHotkey("Alt + B", "Вкл/выкл автопилот стройки");
+        addHotkey("Alt + J", "Вкл/выкл пути катапульт / массовых драйверов");
+        addHotkey("Alt + B", "Вкл/выкл автопилот стройки (только свои, от ближних к дальним)");
         addHotkey("Alt + M", "Вкл/выкл автопилот копания");
-        addHotkey("Alt + T", "Вкл/выкл умный автоперенос");
+        addHotkey("Alt + T", "Вкл/выкл умное автозаполнение");
         addHotkey("Alt + Q", "Вкл/выкл умную автострельбу");
         addHotkey("Alt + S", "Вкл/выкл остановку без скольжения юнита");
         addHotkey("Alt + G", "Камера → последние координаты из чата");

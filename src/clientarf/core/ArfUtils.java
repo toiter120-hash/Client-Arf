@@ -19,7 +19,7 @@ import mindustry.world.Block;
  * scalable icon wrapper, and client-side packet rate-limit guard so automation never triggers server kicks.
  */
 public final class ArfUtils {
-    private static final int MAX_ACTIONS_PER_WINDOW = 16;
+    private static final int MAX_ACTIONS_PER_WINDOW = 22;
     private static final float WINDOW_SECONDS = 3f;
 
     private static int remainingActions = MAX_ACTIONS_PER_WINDOW;

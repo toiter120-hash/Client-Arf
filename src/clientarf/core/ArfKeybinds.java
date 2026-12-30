@@ -32,6 +32,8 @@ public final class ArfKeybinds {
         void toggleQuickSchems();
         void toggleMenderZones();
         void toggleLogicUnitLines();
+        void toggleFreeCamera();
+        void toggleMassDrivers();
         void resetCamera();
     }
 
@@ -61,6 +63,18 @@ public final class ArfKeybinds {
         // Ctrl + K: Client-Arf Command Bar
         if (ctrl && Core.input.keyTap(KeyCode.k)) {
             actions.openCommandPrompt();
+            return;
+        }
+
+        // Alt + F: Toggle Free Camera (leave unit parked, move camera with WASD; Shift = faster + unit follows camera)
+        if (alt && Core.input.keyTap(KeyCode.f)) {
+            actions.toggleFreeCamera();
+            return;
+        }
+
+        // Alt + J: Toggle Mass Driver (catapult) link lines
+        if (alt && Core.input.keyTap(KeyCode.j)) {
+            actions.toggleMassDrivers();
             return;
         }
 

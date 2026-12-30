@@ -234,54 +234,20 @@ public final class ArfAutoPilot {
     private static boolean runBuild(Unit unit, boolean fallbackIfIdle) {
         if (!unit.canBuild()) return false;
         unit.mineTile = null;
+        unit.updateBuilding = true;
 
-        // 1. Follow own queued build plans first
-        if (!unit.plans.isEmpty()) {
-            BuildPlan plan = closestPlan(unit);
-            if (plan != null) {
-                float tx = plan.drawx();
-                float ty = plan.drawy();
+        // Строим ТОЛЬКО свои планы из очереди игрока, всегда от ближайших построек к дальним
+        pruneCompletedPlans(unit, null, 0f);
+
+        if (unit.plans != null && !unit.plans.isEmpty()) {
+            BuildPlan nearest = promoteClosestPlan(unit);
+            if (nearest != null) {
+                float tx = nearest.drawx();
+                float ty = nearest.drawy();
                 activeGoal = Tmp.v5.set(tx, ty);
                 moveToward(unit, tx, ty, Vars.buildingRange * 0.72f);
                 return true;
             }
-        }
-
-        // 2. Rebuild broken team block plans (ghosts) if safe from enemy turrets
-        var teamPlans = Vars.player.team().data().plans;
-        if (!teamPlans.isEmpty()) {
-            Teams.BlockPlan best = null;
-            float bestDst = Float.MAX_VALUE;
-            for (int i = 0; i < teamPlans.size; i++) {
-                Teams.BlockPlan bp = teamPlans.get(i);
-                if (bp.removed || bp.block == null) continue;
-                float wx = bp.x * Vars.tilesize;
-                float wy = bp.y * Vars.tilesize;
-                if (isInEnemyTurretRange(wx, wy, unit.isFlying())) continue;
-                float d = unit.dst2(wx, wy);
-                if (d < bestDst) {
-                    bestDst = d;
-                    best = bp;
-                }
-            }
-            if (best != null) {
-                unit.addBuild(new BuildPlan(best.x, best.y, best.rotation, best.block, best.config));
-                float wx = best.x * Vars.tilesize;
-                float wy = best.y * Vars.tilesize;
-                activeGoal = Tmp.v5.set(wx, wy);
-                moveToward(unit, wx, wy, Vars.buildingRange * 0.72f);
-                return true;
-            }
-        }
-
-        // 3. Assist nearest allied player who is actively building
-        Player builder = findNearestBuildingAlly(unit);
-        if (builder != null && builder.unit() != null && builder.unit().buildPlan() != null) {
-            BuildPlan bp = builder.unit().buildPlan();
-            unit.addBuild(bp, false);
-            activeGoal = Tmp.v5.set(bp.drawx(), bp.drawy());
-            moveToward(unit, bp.drawx(), bp.drawy(), Vars.buildingRange * 0.75f);
-            return true;
         }
 
         activeGoal = null;
@@ -365,37 +331,137 @@ public final class ArfAutoPilot {
         if (targetUnit == null) return;
 
         float followRad = ArfSettings.assistFollowRadius() * Vars.tilesize;
+        float assistArea = Math.max(followRad, Vars.buildingRange) + Vars.tilesize * 12f;
 
-        // Копируем активные планы строительства игрока (до 8 планов одновременно)
-        if (unit.canBuild() && targetUnit.plans != null && !targetUnit.plans.isEmpty()) {
-            int added = 0;
-            for (BuildPlan bp : targetUnit.plans) {
-                if (bp == null || unit.plans.size >= 16 || added >= 6) break;
-                if (!hasSimilarPlan(unit, bp.x, bp.y, bp.breaking)) {
-                    if (bp.breaking) {
-                        unit.addBuild(new BuildPlan(bp.x, bp.y), false);
-                    } else if (bp.block != null) {
-                        unit.addBuild(new BuildPlan(bp.x, bp.y, bp.rotation, bp.block, bp.config), false);
+        if (unit.canBuild()) {
+            unit.mineTile = null;
+            unit.updateBuilding = true;
+
+            // 1. Очищаем завершённые и устаревшие далёкие планы, чтобы очередь не забивалась
+            pruneCompletedPlans(unit, targetUnit, assistArea + Vars.tilesize * 8f);
+
+            // 2. Копируем текущий активный план цели (высший приоритет)
+            BuildPlan targetHead = targetUnit.buildPlan();
+            if (targetHead != null && isPlanActionable(targetHead, unit.team)) {
+                addAssistPlan(unit, targetHead, true);
+            }
+
+            // 3. Копируем остальные планы из очереди игрока
+            if (targetUnit.plans != null && !targetUnit.plans.isEmpty()) {
+                int added = 0;
+                for (BuildPlan bp : targetUnit.plans) {
+                    if (bp == null || unit.plans.size >= 16 || added >= 8) break;
+                    if (isPlanActionable(bp, unit.team) && addAssistPlan(unit, bp, false)) {
+                        added++;
                     }
-                    added++;
                 }
+            }
+
+            // 4. Мультиплеер-фоллбэк: сканируем активные стройки (ConstructBuild) вокруг цели — они всегда синхронизируются сервером!
+            if (unit.plans.size < 12) {
+                float scanRad = Vars.buildingRange + Vars.tilesize * 4f;
+                Vars.indexer.eachBlock(Vars.player.team(), targetUnit.x, targetUnit.y, scanRad,
+                    b -> b instanceof mindustry.world.blocks.ConstructBlock.ConstructBuild,
+                    b -> {
+                        if (unit.plans.size >= 12) return;
+                        var cb = (mindustry.world.blocks.ConstructBlock.ConstructBuild) b;
+                        // Приоритет стройкам, которые ведёт целевой игрок или которые в его радиусе строительства
+                        if (cb.lastBuilder != targetUnit && !targetUnit.within(cb, Vars.buildingRange + Vars.tilesize * 2f)) return;
+                        if (cb.activeDeconstruct || !cb.wasConstructing) {
+                            if (!hasSimilarPlan(unit, cb.tileX(), cb.tileY(), true)) {
+                                unit.addBuild(new BuildPlan(cb.tileX(), cb.tileY()), false);
+                            }
+                        } else if (cb.current != null && cb.current != mindustry.content.Blocks.air) {
+                            if (!hasSimilarPlan(unit, cb.tileX(), cb.tileY(), false)) {
+                                unit.addBuild(new BuildPlan(cb.tileX(), cb.tileY(), cb.rotation, cb.current, cb.lastConfig), false);
+                            }
+                        }
+                    });
             }
         }
 
-        // Летим к игроку, выдерживая заданный в настройках радиус полёта (или ближе, если строим конкретный блок)
+        // Выбираем ближайший активный план для постройки и ставим его первым в очередь юнита
         float goalX = targetUnit.x;
         float goalY = targetUnit.y;
         float stopRad = followRad;
-        BuildPlan head = targetUnit.buildPlan();
-        if (unit.canBuild() && head != null && unit.dst(head.drawx(), head.drawy()) > Vars.buildingRange * 0.85f
-            && Mathf.within(targetUnit.x, targetUnit.y, head.drawx(), head.drawy(), Vars.buildingRange + followRad)) {
-            goalX = head.drawx();
-            goalY = head.drawy();
-            stopRad = Math.min(followRad, Vars.buildingRange * 0.72f);
+
+        if (unit.canBuild() && unit.plans != null && !unit.plans.isEmpty()) {
+            BuildPlan active = promoteClosestPlan(unit);
+            if (active != null && Mathf.within(targetUnit.x, targetUnit.y, active.drawx(), active.drawy(), assistArea)) {
+                goalX = active.drawx();
+                goalY = active.drawy();
+                stopRad = Math.min(followRad, Vars.buildingRange * 0.75f);
+            }
         }
 
         activeGoal = Tmp.v5.set(goalX, goalY);
         moveToward(unit, goalX, goalY, stopRad);
+    }
+
+    private static boolean addAssistPlan(Unit unit, BuildPlan bp, boolean front) {
+        if (bp == null || hasSimilarPlan(unit, bp.x, bp.y, bp.breaking)) return false;
+        removeConflictingPlan(unit, bp.x, bp.y, !bp.breaking);
+        if (bp.breaking) {
+            unit.addBuild(new BuildPlan(bp.x, bp.y), front);
+            return true;
+        } else if (bp.block != null && bp.block != mindustry.content.Blocks.air) {
+            unit.addBuild(new BuildPlan(bp.x, bp.y, bp.rotation, bp.block, bp.config), front);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isPlanActionable(BuildPlan p, Team team) {
+        if (p == null) return false;
+        Tile tile = Vars.world.tile(p.x, p.y);
+        if (tile == null) return false;
+        if (p.breaking) {
+            return tile.block() != mindustry.content.Blocks.air;
+        }
+        if (p.block == null || p.block == mindustry.content.Blocks.air) return false;
+        // Уже достроен точно такой же блок и это не ConstructBuild
+        if (tile.block() == p.block && tile.team() == team && !(tile.build instanceof mindustry.world.blocks.ConstructBlock.ConstructBuild)) {
+            return false;
+        }
+        return true;
+    }
+
+    private static void pruneCompletedPlans(Unit unit, @Nullable Unit anchor, float maxDistFromAnchor) {
+        if (unit.plans == null || unit.plans.isEmpty()) return;
+        for (int i = unit.plans.size - 1; i >= 0; i--) {
+            BuildPlan p = unit.plans.get(i);
+            if (!isPlanActionable(p, unit.team)) {
+                unit.plans.removeIndex(i);
+                continue;
+            }
+            if (anchor != null && maxDistFromAnchor > 0f
+                && !Mathf.within(anchor.x, anchor.y, p.drawx(), p.drawy(), maxDistFromAnchor)) {
+                unit.plans.removeIndex(i);
+            }
+        }
+    }
+
+    /** Находит ближайший к юниту план и переносит его в начало очереди (индекс 0), чтобы юнит строил именно его. */
+    private static @Nullable BuildPlan promoteClosestPlan(Unit unit) {
+        if (unit.plans == null || unit.plans.isEmpty()) return null;
+        int bestIdx = -1;
+        float bestDst = Float.MAX_VALUE;
+        for (int i = 0; i < unit.plans.size; i++) {
+            BuildPlan p = unit.plans.get(i);
+            if (p == null) continue;
+            float d = unit.dst2(p.drawx(), p.drawy());
+            if (d < bestDst) {
+                bestDst = d;
+                bestIdx = i;
+            }
+        }
+        if (bestIdx < 0) return null;
+        if (bestIdx > 0) {
+            BuildPlan best = unit.plans.removeIndex(bestIdx);
+            unit.plans.addFirst(best);
+            return best;
+        }
+        return unit.plans.first();
     }
 
     /**
@@ -415,6 +481,8 @@ public final class ArfAutoPilot {
         float workRange = Math.max(followRad, Vars.buildingRange) + Vars.tilesize * 8f;
 
         if (unit.canBuild()) {
+            unit.mineTile = null;
+            unit.updateBuilding = true;
             // 1. Реагируем на текущие активные планы целевого игрока в реальном времени
             if (targetUnit.plans != null && !targetUnit.plans.isEmpty()) {
                 int ops = 0;
@@ -494,7 +562,7 @@ public final class ArfAutoPilot {
         float goalX = targetUnit.x;
         float goalY = targetUnit.y;
         float stopRad = followRad;
-        BuildPlan own = closestPlan(unit);
+        BuildPlan own = promoteClosestPlan(unit);
         if (own != null && unit.dst(own.drawx(), own.drawy()) > Vars.buildingRange * 0.8f) {
             goalX = own.drawx();
             goalY = own.drawy();

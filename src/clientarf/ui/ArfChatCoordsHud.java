@@ -91,6 +91,7 @@ public class ArfChatCoordsHud {
         // 1. Интерактивный слой поверх игрового чата — позволяет кликать прямо по строкам с координатами
         ChatClickOverlay clickOverlay = new ChatClickOverlay();
         clickOverlay.name = "client-arf-chat-click-overlay";
+        clickOverlay.setFillParent(true);
         clickOverlay.touchable = Touchable.disabled;
         parent.addChild(clickOverlay);
 
@@ -142,9 +143,9 @@ public class ArfChatCoordsHud {
     private static class ChatClickOverlay extends Element {
         private final GlyphLayout measure = new GlyphLayout();
         private final GlyphLayout badgeLayout = new GlyphLayout();
-        private final Color hlBg = Color.valueOf("38bdf8").a(0.20f);
+        private final Color hlBg = Color.valueOf("38bdf8").a(0.24f);
         private final Color hlEdge = Color.valueOf("7dd3fc").a(0.95f);
-        private final Color badgeBg = new Color(0.04f, 0.08f, 0.14f, 0.88f);
+        private final Color badgeBg = new Color(0.04f, 0.08f, 0.14f, 0.90f);
 
         private boolean hasHover = false;
         private float hoverX, hoverY, hoverW, hoverH;
@@ -164,16 +165,19 @@ public class ArfChatCoordsHud {
 
             hitTestChat(cf);
 
-            if (hasHover && Core.input.keyTap(KeyCode.mouseLeft)) {
-                boolean shift = Core.input.shift();
-                int tx = hoverTileX;
-                int ty = hoverTileY;
-                String prev = hoverPreview;
-                if (cf.shown()) cf.hide();
-                if (shift) {
-                    ArfAutoPilot.goToTile(tx, ty);
-                } else {
-                    ArfChatCoords.jumpTo(tx, ty, prev);
+            if (hasHover) {
+                toFront();
+                if (Core.input.keyTap(KeyCode.mouseLeft)) {
+                    boolean shift = Core.input.shift();
+                    int tx = hoverTileX;
+                    int ty = hoverTileY;
+                    String prev = hoverPreview;
+                    if (cf.shown()) cf.hide();
+                    if (shift) {
+                        ArfAutoPilot.goToTile(tx, ty);
+                    } else {
+                        ArfChatCoords.jumpTo(tx, ty, prev);
+                    }
                 }
             }
         }
@@ -195,12 +199,16 @@ public class ArfChatCoordsHud {
                 float fadetime = Reflect.get(cf, "fadetime");
                 boolean shown = cf.shown();
 
-                Vec2 mouse = Core.scene.screenToStageCoordinates(Tmp.v1.set(Core.input.mouseX(), Core.input.mouseY()));
-                float mx = mouse.x;
-                float my = mouse.y;
+                // Core.input.mouseX/mouseY в Arc УЖЕ идут снизу вверх (0..width, 0..height),
+                // совпадая с системой координат ChatFragment.draw() — без переворота Y!
+                float scaleX = Core.scene.getWidth() / Math.max(1f, (float) Core.graphics.getWidth());
+                float scaleY = Core.scene.getHeight() / Math.max(1f, (float) Core.graphics.getHeight());
+                float mx = Core.input.mouseX() * scaleX;
+                float my = Core.input.mouseY() * scaleY;
 
                 float maxWidth = Math.min(Core.graphics.getWidth() / 1.5f, Scl.scl(700f));
-                if (mx < offsetx - 2f || mx > offsetx + maxWidth + Scl.scl(20f)) return;
+                float barMaxW = maxWidth + Scl.scl(4f);
+                if (mx < offsetx - Scl.scl(4f) || mx > offsetx + barMaxW + Scl.scl(10f)) return;
 
                 float theight = offsety + chatspace + cf.getMarginBottom() + Core.scene.marginBottom;
 
@@ -216,7 +224,7 @@ public class ArfChatCoordsHud {
 
                     float rx = offsetx;
                     float ry = theight - measure.height - 2f;
-                    float rw = Math.min(maxWidth, Math.max(measure.width + Scl.scl(12f), Scl.scl(100f)));
+                    float rw = Math.min(barMaxW, Math.max(measure.width + Scl.scl(28f), Scl.scl(180f)));
                     float rh = measure.height + textspacing;
 
                     if (mx >= rx && mx <= rx + rw && my >= ry && my <= ry + rh) {

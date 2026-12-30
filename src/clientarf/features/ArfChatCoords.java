@@ -172,7 +172,7 @@ public final class ArfChatCoords {
         int colonIdx = clean.indexOf(':');
         if (colonIdx > 0 && colonIdx < 36 && colonIdx + 1 < clean.length()) {
             String before = clean.substring(0, colonIdx).trim();
-            if (!before.equalsIgnoreCase("x")) {
+            if (!before.equalsIgnoreCase("x") && !Strings.canParsePositiveInt(before)) {
                 body = clean.substring(colonIdx + 1).trim();
             }
         }
