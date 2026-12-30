@@ -56,6 +56,8 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Проценты эффективности блоков (%)", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
         addToggle("Полосы здоровья и щитов юнитов", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
         addToggle("Окно ресурсов ядра вверху экрана", ArfSettings.showCoreHud, v -> ArfSettings.showCoreHud = v);
+        addToggle("Скан лент и труб при наведении (Alt+L)", ArfSettings.showTransportScan, v -> ArfSettings.showTransportScan = v);
+        addToggle("Панель быстрых схем (Alt+Z)", ArfSettings.showQuickSchems, v -> ArfSettings.showQuickSchems = v);
         addToggle("Тревоги урона и разрушений базы", ArfSettings.showBaseAlerts, v -> ArfSettings.showBaseAlerts = v);
         addToggle("Рисовать линию маршрута автопилота", ArfSettings.drawAutopilotPath(), v -> ArfSettings.put("draw-path", v));
         addToggle("Плавное перемещение камеры", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));
@@ -117,6 +119,10 @@ public class ArfSettingsDialog extends BaseDialog {
         addHotkey("Ctrl + K", "Открыть командную строку Client-Arf");
         addHotkey("Ctrl + F", "Быстрый поиск блока или руды");
         addHotkey("Ctrl + Shift + F", "Поиск по коду процессоров");
+        addHotkey("Alt + D", "Авторасстановка буров и конвейеров");
+        addHotkey("Alt + A", "Анализатор производства в области");
+        addHotkey("Alt + L", "Вкл/выкл скан лент и труб при наведении");
+        addHotkey("Alt + Z", "Показать / скрыть панель быстрых схем");
         addHotkey("Alt + R", "Вкл/выкл радиус вражеских турелей");
         addHotkey("Alt + Shift + R", "Вкл/выкл радиус ускорителей и щитов");
         addHotkey("Alt + Ctrl + R", "Вкл/выкл инверт. радиус турелей");

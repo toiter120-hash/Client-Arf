@@ -8,6 +8,7 @@ import clientarf.core.ArfKeybinds;
 import clientarf.core.ArfSettings;
 import clientarf.core.ArfUtils;
 import clientarf.features.ArfAntiGrief;
+import clientarf.features.ArfAutoDrill;
 import clientarf.features.ArfAutoPilot;
 import clientarf.features.ArfAutoShoot;
 import clientarf.features.ArfAutoTransfer;
@@ -17,6 +18,7 @@ import clientarf.features.ArfCommands;
 import clientarf.features.ArfMarkers;
 import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPowerFixer;
+import clientarf.features.ArfTransportScan;
 import clientarf.ui.ArfActionLogDialog;
 import clientarf.ui.ArfChatCoordsHud;
 import clientarf.ui.ArfCommandDialog;
@@ -25,6 +27,8 @@ import clientarf.ui.ArfFindDialog;
 import clientarf.ui.ArfHudPanel;
 import clientarf.ui.ArfLogicToolsDialog;
 import clientarf.ui.ArfMapInfoDialog;
+import clientarf.ui.ArfProductionAnalyzer;
+import clientarf.ui.ArfQuickSchemHud;
 import clientarf.ui.ArfSettingsDialog;
 import clientarf.ui.ArfUnitPickerDialog;
 import clientarf.ui.ArfWaveInfoDialog;
@@ -48,6 +52,8 @@ public class ClientArfMod extends Mod {
     private ArfHudPanel hudPanel;
     private ArfCoreItemsHud coreItemsHud;
     private ArfChatCoordsHud chatCoordsHud;
+    private ArfProductionAnalyzer prodAnalyzer;
+    private ArfQuickSchemHud quickSchemHud;
 
     private ArfKeybinds.Actions keyActions;
 
@@ -103,10 +109,12 @@ public class ClientArfMod extends Mod {
         cmdDialog = new ArfCommandDialog();
         settingsDialog = new ArfSettingsDialog();
         chatCoordsHud = new ArfChatCoordsHud();
+        prodAnalyzer = new ArfProductionAnalyzer();
+        quickSchemHud = new ArfQuickSchemHud();
 
         hudPanel = new ArfHudPanel(
             waveDialog, mapDialog, findDialog, logicDialog,
-            unitDialog, logDialog, cmdDialog, settingsDialog, chatCoordsHud
+            unitDialog, logDialog, cmdDialog, settingsDialog, chatCoordsHud, prodAnalyzer
         );
         hudPanel.build(Vars.ui.hudGroup);
 
@@ -114,6 +122,8 @@ public class ClientArfMod extends Mod {
         coreItemsHud.build(Vars.ui.hudGroup);
 
         chatCoordsHud.build(Vars.ui.hudGroup);
+        prodAnalyzer.build(Vars.ui.hudGroup);
+        quickSchemHud.build(Vars.ui.hudGroup);
 
         ArfSettings.registerVanillaSettings(() -> settingsDialog.show());
 
@@ -169,6 +179,7 @@ public class ClientArfMod extends Mod {
             @Override
             public void stopAutopilot() {
                 ArfAutoPilot.stop();
+                ArfAutoDrill.cancel();
                 ArfCamera.reset();
             }
 
@@ -215,6 +226,31 @@ public class ClientArfMod extends Mod {
             }
 
             @Override
+            public void startAutoDrill() {
+                if (ArfAutoDrill.isActive()) ArfAutoDrill.cancel();
+                else ArfAutoDrill.start();
+            }
+
+            @Override
+            public void startProdAnalyzer() {
+                if (prodAnalyzer != null) prodAnalyzer.startSelection();
+            }
+
+            @Override
+            public void toggleTransportScan() {
+                ArfSettings.showTransportScan = !ArfSettings.showTransportScan;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Скан лент и труб: " + (ArfSettings.showTransportScan ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            }
+
+            @Override
+            public void toggleQuickSchems() {
+                ArfSettings.showQuickSchems = !ArfSettings.showQuickSchems;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Быстрые схемы: " + (ArfSettings.showQuickSchems ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            }
+
+            @Override
             public void resetCamera() {
                 ArfCamera.reset();
                 ArfUtils.toast("[lightgray]Камера сброшена");
@@ -229,6 +265,8 @@ public class ClientArfMod extends Mod {
         ArfOverlays.clear();
         ArfMarkers.clear();
         ArfChatCoords.clear();
+        ArfAutoDrill.reset();
+        ArfTransportScan.clear();
         ArfAutoTransfer.reset();
         ArfAutoShoot.reset();
         ArfAutoPilot.reset();
@@ -236,6 +274,7 @@ public class ClientArfMod extends Mod {
         ArfAntiGrief.clear();
         ArfAntiGrief.snapshotWorld();
         if (coreItemsHud != null) coreItemsHud.reset();
+        if (prodAnalyzer != null) prodAnalyzer.reset();
 
         if (ArfSettings.autoScanAttemOnJoin()) {
             Core.app.post(() -> {
@@ -256,6 +295,8 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.update();
         ArfAutoShoot.update();
         ArfAutoPilot.update();
+        ArfAutoDrill.update();
+        if (prodAnalyzer != null) prodAnalyzer.update();
         updateNoUnitSlide();
         if (keyActions != null) {
             ArfKeybinds.update(keyActions);
@@ -289,6 +330,9 @@ public class ClientArfMod extends Mod {
 
     private void onDraw() {
         ArfOverlays.draw();
+        ArfTransportScan.draw();
+        ArfAutoDrill.draw();
+        if (prodAnalyzer != null) prodAnalyzer.draw();
         ArfChatCoords.draw();
         ArfAutoTransfer.draw();
         ArfAutoShoot.draw();

@@ -26,6 +26,10 @@ public final class ArfKeybinds {
         void toggleDeathMarkers();
         void toggleNoSlide();
         void jumpChatCoords(boolean previous);
+        void startAutoDrill();
+        void startProdAnalyzer();
+        void toggleTransportScan();
+        void toggleQuickSchems();
         void resetCamera();
     }
 
@@ -73,6 +77,30 @@ public final class ArfKeybinds {
         // Alt + G: Jump camera to latest coordinates from chat (Shift = cycle previous)
         if (alt && Core.input.keyTap(KeyCode.g)) {
             actions.jumpChatCoords(shift);
+            return;
+        }
+
+        // Alt + D: Auto-Drill Placer
+        if (alt && Core.input.keyTap(KeyCode.d)) {
+            actions.startAutoDrill();
+            return;
+        }
+
+        // Alt + A: Production Analyzer area selection
+        if (alt && Core.input.keyTap(KeyCode.a)) {
+            actions.startProdAnalyzer();
+            return;
+        }
+
+        // Alt + L: Toggle Transport Scan
+        if (alt && Core.input.keyTap(KeyCode.l)) {
+            actions.toggleTransportScan();
+            return;
+        }
+
+        // Alt + Z: Toggle Quick Schematics HUD
+        if (alt && Core.input.keyTap(KeyCode.z)) {
+            actions.toggleQuickSchems();
             return;
         }
 

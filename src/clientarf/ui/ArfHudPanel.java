@@ -39,6 +39,7 @@ public class ArfHudPanel {
     private final ArfCommandDialog cmdDialog;
     private final ArfSettingsDialog settingsDialog;
     private final ArfChatCoordsHud chatCoordsHud;
+    private final ArfProductionAnalyzer prodAnalyzer;
 
     private final BaseDialog mineFilterDialog;
 
@@ -55,7 +56,8 @@ public class ArfHudPanel {
         ArfActionLogDialog logDialog,
         ArfCommandDialog cmdDialog,
         ArfSettingsDialog settingsDialog,
-        ArfChatCoordsHud chatCoordsHud
+        ArfChatCoordsHud chatCoordsHud,
+        ArfProductionAnalyzer prodAnalyzer
     ) {
         this.waveDialog = waveDialog;
         this.mapDialog = mapDialog;
@@ -66,6 +68,7 @@ public class ArfHudPanel {
         this.cmdDialog = cmdDialog;
         this.settingsDialog = settingsDialog;
         this.chatCoordsHud = chatCoordsHud;
+        this.prodAnalyzer = prodAnalyzer;
         this.mineFilterDialog = createMineFilterDialog();
     }
 
@@ -238,7 +241,29 @@ public class ArfHudPanel {
             });
         }).left().padBottom(5f).row();
 
-        // 4. Окна и инструменты
+        // 4. Логистика и стройка
+        panel.add("[lightgray]Логистика и стройка").left().padBottom(2f).row();
+        panel.table(row -> {
+            toggleIcon(row, Icon.terrain, "Авторасстановка буров и конвейеров (Alt+D)",
+                clientarf.features.ArfAutoDrill::isActive, () -> {
+                    if (clientarf.features.ArfAutoDrill.isActive()) clientarf.features.ArfAutoDrill.cancel();
+                    else clientarf.features.ArfAutoDrill.start();
+                });
+            row.button(Icon.resize, Styles.cleari, prodAnalyzer::startSelection)
+                .size(31f).pad(1f).tooltip("Анализатор производства в области (Alt+A)");
+            toggleIcon(row, Icon.link, "Скан лент и труб при наведении (Alt+L)", () -> ArfSettings.showTransportScan, () -> {
+                ArfSettings.showTransportScan = !ArfSettings.showTransportScan;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Скан лент и труб: " + (ArfSettings.showTransportScan ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            });
+            toggleIcon(row, Icon.paste, "Панель быстрых схем (Alt+Z)", () -> ArfSettings.showQuickSchems, () -> {
+                ArfSettings.showQuickSchems = !ArfSettings.showQuickSchems;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Быстрые схемы: " + (ArfSettings.showQuickSchems ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            });
+        }).left().padBottom(5f).row();
+
+        // 5. Окна и инструменты
         panel.add("[lightgray]Инструменты и окна").left().padBottom(2f).row();
         panel.table(row -> {
             row.button(Icon.zoom, Styles.cleari, findDialog::show).size(31f).pad(1f).tooltip("Поиск блока / руды (Ctrl+F)");

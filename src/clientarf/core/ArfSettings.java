@@ -27,6 +27,8 @@ public final class ArfSettings {
     public static boolean showDeathMarkers = false;
     public static boolean showBaseAlerts = true;
     public static boolean showCoreHud = true;
+    public static boolean showTransportScan = true;
+    public static boolean showQuickSchems = false;
 
     // Automation toggles
     public static boolean autoTransfer = false;
@@ -53,6 +55,8 @@ public final class ArfSettings {
         showDeathMarkers = getBool("show-deaths", false);
         showBaseAlerts = getBool("base-alerts", true);
         showCoreHud = getBool("show-core-hud", true);
+        showTransportScan = getBool("show-transport-scan", true);
+        showQuickSchems = getBool("show-quick-schems", false);
 
         autoTransfer = getBool("auto-transfer", false);
         autoShoot = getBool("auto-shoot", false);
@@ -76,6 +80,8 @@ public final class ArfSettings {
         put("show-deaths", showDeathMarkers);
         put("base-alerts", showBaseAlerts);
         put("show-core-hud", showCoreHud);
+        put("show-transport-scan", showTransportScan);
+        put("show-quick-schems", showQuickSchems);
         put("auto-transfer", autoTransfer);
         put("auto-shoot", autoShoot);
         put("auto-mega", autoMega);
