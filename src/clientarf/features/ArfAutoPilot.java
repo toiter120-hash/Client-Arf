@@ -49,6 +49,7 @@ public final class ArfAutoPilot {
         BUILD_MINE("Стройка+Копание"),
         REPAIR("Авторемонт"),
         ASSIST("Ассист"),
+        COUNTER("Противодействие"),
         GOTO("Маршрут");
 
         public final String displayName;
@@ -66,6 +67,7 @@ public final class ArfAutoPilot {
     private static @Nullable Vec2 activeGoal = null;
     private static float megaTimer = 0f;
     private static float depositCooldown = 0f;
+    private static final Seq<ArfAntiGrief.ActionRecord> recentTargetActions = new Seq<>();
 
     private ArfAutoPilot() {}
 
@@ -84,6 +86,15 @@ public final class ArfAutoPilot {
     public static Mode getMode() { return mode; }
     public static boolean isActive() { return mode != Mode.NONE; }
     public static ObjectSet<Item> getMineFilter() { return mineFilter; }
+    public static @Nullable Player getFollowTarget() { return assistTarget; }
+
+    public static boolean isAssisting(@Nullable Player p) {
+        return mode == Mode.ASSIST && p != null && assistTarget == p;
+    }
+
+    public static boolean isCountering(@Nullable Player p) {
+        return mode == Mode.COUNTER && p != null && assistTarget == p;
+    }
 
     public static void setMode(Mode newMode) {
         if (newMode == Mode.NONE) {
@@ -112,7 +123,24 @@ public final class ArfAutoPilot {
         if (target == null || target == Vars.player) return;
         assistTarget = target;
         mode = Mode.ASSIST;
-        ArfUtils.toast("[accent]Ассист игрока: " + target.coloredName());
+        ArfUtils.toast("[lime]Ассист игрока: " + target.coloredName() + " [lightgray](радиус " + ArfSettings.assistFollowRadius() + " кл.)");
+    }
+
+    public static void toggleAssistPlayer(Player target) {
+        if (isAssisting(target)) stop();
+        else assistPlayer(target);
+    }
+
+    public static void counterPlayer(Player target) {
+        if (target == null || target == Vars.player) return;
+        assistTarget = target;
+        mode = Mode.COUNTER;
+        ArfUtils.toast("[scarlet]Противодействие игроку: " + target.coloredName() + " [lightgray](ломаем его стройку, чиним снос)");
+    }
+
+    public static void toggleCounterPlayer(Player target) {
+        if (isCountering(target)) stop();
+        else counterPlayer(target);
     }
 
     public static void stop() {
@@ -135,6 +163,7 @@ public final class ArfAutoPilot {
         activeGoal = null;
         megaTimer = 0f;
         depositCooldown = 0f;
+        recentTargetActions.clear();
     }
 
     public static void update() {
@@ -161,6 +190,7 @@ public final class ArfAutoPilot {
             }
             case REPAIR -> runRepair(unit);
             case ASSIST -> runAssist(unit);
+            case COUNTER -> runCounter(unit);
             case GOTO -> runGoTo(unit);
             default -> {}
         }
@@ -334,14 +364,163 @@ public final class ArfAutoPilot {
         Unit targetUnit = assistTarget.unit();
         if (targetUnit == null) return;
 
-        // Copy active build plan if we can build
-        if (unit.canBuild() && targetUnit.buildPlan() != null && unit.plans.size < 4) {
-            BuildPlan bp = targetUnit.buildPlan();
-            unit.addBuild(bp, false);
+        float followRad = ArfSettings.assistFollowRadius() * Vars.tilesize;
+
+        // Копируем активные планы строительства игрока (до 8 планов одновременно)
+        if (unit.canBuild() && targetUnit.plans != null && !targetUnit.plans.isEmpty()) {
+            int added = 0;
+            for (BuildPlan bp : targetUnit.plans) {
+                if (bp == null || unit.plans.size >= 16 || added >= 6) break;
+                if (!hasSimilarPlan(unit, bp.x, bp.y, bp.breaking)) {
+                    if (bp.breaking) {
+                        unit.addBuild(new BuildPlan(bp.x, bp.y), false);
+                    } else if (bp.block != null) {
+                        unit.addBuild(new BuildPlan(bp.x, bp.y, bp.rotation, bp.block, bp.config), false);
+                    }
+                    added++;
+                }
+            }
         }
 
-        activeGoal = Tmp.v5.set(targetUnit.x, targetUnit.y);
-        moveToward(unit, targetUnit.x, targetUnit.y, Vars.tilesize * 5f);
+        // Летим к игроку, выдерживая заданный в настройках радиус полёта (или ближе, если строим конкретный блок)
+        float goalX = targetUnit.x;
+        float goalY = targetUnit.y;
+        float stopRad = followRad;
+        BuildPlan head = targetUnit.buildPlan();
+        if (unit.canBuild() && head != null && unit.dst(head.drawx(), head.drawy()) > Vars.buildingRange * 0.85f
+            && Mathf.within(targetUnit.x, targetUnit.y, head.drawx(), head.drawy(), Vars.buildingRange + followRad)) {
+            goalX = head.drawx();
+            goalY = head.drawy();
+            stopRad = Math.min(followRad, Vars.buildingRange * 0.72f);
+        }
+
+        activeGoal = Tmp.v5.set(goalX, goalY);
+        moveToward(unit, goalX, goalY, stopRad);
+    }
+
+    /**
+     * Режим противодействия игроку: делает строго противоположное действие:
+     * - если цель строит блок → ставит план на его снос;
+     * - если цель ломает блок → ставит план на его немедленное восстановление (с исходным поворотом и конфигом!).
+     */
+    private static void runCounter(Unit unit) {
+        if (assistTarget == null || !assistTarget.isAdded() || assistTarget.dead()) {
+            stop();
+            return;
+        }
+        Unit targetUnit = assistTarget.unit();
+        if (targetUnit == null) return;
+
+        float followRad = ArfSettings.assistFollowRadius() * Vars.tilesize;
+        float workRange = Math.max(followRad, Vars.buildingRange) + Vars.tilesize * 8f;
+
+        if (unit.canBuild()) {
+            // 1. Реагируем на текущие активные планы целевого игрока в реальном времени
+            if (targetUnit.plans != null && !targetUnit.plans.isEmpty()) {
+                int ops = 0;
+                for (BuildPlan bp : targetUnit.plans) {
+                    if (bp == null || unit.plans.size >= 24 || ops >= 8) break;
+                    Tile tile = Vars.world.tile(bp.x, bp.y);
+                    if (tile == null) continue;
+
+                    if (bp.breaking) {
+                        // Игрок ломает блок → восстанавливаем его!
+                        mindustry.world.Block restoreBlock = null;
+                        int rot = 0;
+                        Object cfg = null;
+
+                        if (tile.build instanceof mindustry.world.blocks.ConstructBlock.ConstructBuild cb) {
+                            restoreBlock = cb.current != null && cb.current != mindustry.content.Blocks.air ? cb.current : cb.previous;
+                            rot = cb.rotation;
+                            cfg = cb.lastConfig;
+                        } else if (tile.build != null && tile.block() != mindustry.content.Blocks.air) {
+                            restoreBlock = tile.block();
+                            rot = tile.build.rotation;
+                            try { cfg = tile.build.config(); } catch (Throwable ignored) {}
+                        }
+                        if (restoreBlock == null) {
+                            ArfAntiGrief.TileSnapshot snap = ArfAntiGrief.getTileSnapshot(tile.pos());
+                            if (snap != null) {
+                                restoreBlock = snap.block;
+                                rot = snap.rotation;
+                                cfg = snap.config;
+                            }
+                        }
+
+                        if (restoreBlock != null && restoreBlock != mindustry.content.Blocks.air
+                            && !hasSimilarPlan(unit, bp.x, bp.y, false)) {
+                            removeConflictingPlan(unit, bp.x, bp.y, true);
+                            unit.addBuild(new BuildPlan(bp.x, bp.y, rot, restoreBlock, cfg), false);
+                            ops++;
+                        }
+                    } else {
+                        // Игрок строит блок → сносим его!
+                        if (tile.block() != mindustry.content.Blocks.air && tile.team() == Vars.player.team()
+                            && !hasSimilarPlan(unit, bp.x, bp.y, true)) {
+                            removeConflictingPlan(unit, bp.x, bp.y, false);
+                            unit.addBuild(new BuildPlan(bp.x, bp.y), false);
+                            ops++;
+                        }
+                    }
+                }
+            }
+
+            // 2. Также отменяем недавние завершённые действия этого игрока (за последние 12 секунд)
+            String targetKey = ArfAntiGrief.normalizeActorKey(assistTarget.name);
+            ArfAntiGrief.collectRecentActionsByPlayer(targetKey, 12_000L, recentTargetActions);
+            for (int i = 0; i < recentTargetActions.size && unit.plans.size < 24; i++) {
+                ArfAntiGrief.ActionRecord r = recentTargetActions.get(i);
+                Tile tile = Vars.world.tile(r.tileX, r.tileY);
+                if (tile == null) continue;
+                if (!Mathf.within(targetUnit.x, targetUnit.y, tile.worldx(), tile.worldy(), workRange)) continue;
+
+                if (r.type == ArfAntiGrief.ActionType.BUILD) {
+                    if (tile.block() == r.block && tile.team() == Vars.player.team()
+                        && !hasSimilarPlan(unit, r.tileX, r.tileY, true)) {
+                        unit.addBuild(new BuildPlan(r.tileX, r.tileY), false);
+                    }
+                } else if ((r.type == ArfAntiGrief.ActionType.BREAK || r.type == ArfAntiGrief.ActionType.SUSPICIOUS)
+                    && r.block != null && r.block != mindustry.content.Blocks.air) {
+                    if (tile.block() == mindustry.content.Blocks.air
+                        && mindustry.world.Build.validPlace(r.block, Vars.player.team(), r.tileX, r.tileY, r.rotation)
+                        && !hasSimilarPlan(unit, r.tileX, r.tileY, false)) {
+                        unit.addBuild(new BuildPlan(r.tileX, r.tileY, r.rotation, r.block, r.config), false);
+                    }
+                }
+            }
+        }
+
+        // Летим к ближайшему контр-плану или следуем за целью в пределах followRad
+        float goalX = targetUnit.x;
+        float goalY = targetUnit.y;
+        float stopRad = followRad;
+        BuildPlan own = closestPlan(unit);
+        if (own != null && unit.dst(own.drawx(), own.drawy()) > Vars.buildingRange * 0.8f) {
+            goalX = own.drawx();
+            goalY = own.drawy();
+            stopRad = Math.min(followRad, Vars.buildingRange * 0.72f);
+        }
+
+        activeGoal = Tmp.v5.set(goalX, goalY);
+        moveToward(unit, goalX, goalY, stopRad);
+    }
+
+    private static boolean hasSimilarPlan(Unit unit, int x, int y, boolean breaking) {
+        if (unit.plans == null) return false;
+        for (BuildPlan p : unit.plans) {
+            if (p != null && p.x == x && p.y == y && p.breaking == breaking) return true;
+        }
+        return false;
+    }
+
+    private static void removeConflictingPlan(Unit unit, int x, int y, boolean breaking) {
+        if (unit.plans == null) return;
+        for (int i = unit.plans.size - 1; i >= 0; i--) {
+            BuildPlan p = unit.plans.get(i);
+            if (p != null && p.x == x && p.y == y && p.breaking == breaking) {
+                unit.plans.removeIndex(i);
+            }
+        }
     }
 
     private static void runGoTo(Unit unit) {
@@ -461,6 +640,7 @@ public final class ArfAutoPilot {
             case MINE -> Color.sky;
             case REPAIR -> Pal.heal;
             case ASSIST -> Color.lime;
+            case COUNTER -> Color.scarlet;
             case GOTO -> Color.orange;
             default -> Color.white;
         };

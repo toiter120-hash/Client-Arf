@@ -235,6 +235,26 @@ public final class ArfCommands {
             }
         });
 
+        register("counter", "<игрок>", "Противодействовать игроку (ломать его стройку, чинить снос)", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: counter <игрок>"); return; }
+            String q = String.join(" ", args);
+            Player best = null;
+            float bestScore = Float.MAX_VALUE;
+            for (Player p : Groups.player) {
+                if (p == Vars.player) continue;
+                float s = ArfUtils.fuzzyScore(p.name, q);
+                if (s < bestScore) {
+                    bestScore = s;
+                    best = p;
+                }
+            }
+            if (best == null) {
+                ArfUtils.chat("[scarlet]Игрок не найден.");
+            } else {
+                ArfAutoPilot.counterPlayer(best);
+            }
+        });
+
         register("stop", "", "Остановить автопилот и сбросить камеру", args -> {
             ArfAutoPilot.stop();
             ArfCamera.reset();

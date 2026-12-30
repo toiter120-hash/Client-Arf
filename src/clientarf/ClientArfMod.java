@@ -125,6 +125,7 @@ public class ClientArfMod extends Mod {
         prodAnalyzer.build(Vars.ui.hudGroup);
         quickSchemHud.build(Vars.ui.hudGroup);
         ArfAutoDrill.build(Vars.ui.hudGroup);
+        clientarf.ui.ArfPlayerListEnhancer.build(Vars.ui.hudGroup);
         clientarf.features.ArfAutoRestart.init();
 
         clientarf.features.ArfZoneRenderer.load();
@@ -314,6 +315,7 @@ public class ClientArfMod extends Mod {
         ArfAutoShoot.update();
         ArfAutoPilot.update();
         ArfAutoDrill.update();
+        clientarf.ui.ArfPlayerListEnhancer.update();
         if (prodAnalyzer != null) prodAnalyzer.update();
         updateNoUnitSlide();
         if (keyActions != null) {

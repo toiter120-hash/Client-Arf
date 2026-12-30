@@ -91,6 +91,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addSlider("Качество оптимизации буров", ArfSettings.autoDrillQuality(), 1, 5, 1, v -> ArfSettings.put("autodrill-quality", v));
 
         body.add("[accent]Прочая автоматизация и клиент").left().padTop(10f).padBottom(4f).row();
+        addSlider("Радиус полёта за игроком (тайлы)", ArfSettings.assistFollowRadius(), 2, 30, 1, v -> ArfSettings.put("assist-follow-radius", v));
         addToggle("Автоперезапуск игры после изменения модов", ArfSettings.autoRestartOnModChange, v -> ArfSettings.autoRestartOnModChange = v);
         addToggle("Отключить скольжение юнита после остановки (Alt+S)", ArfSettings.noUnitSlide, v -> ArfSettings.noUnitSlide = v);
         addToggle("Авто-Мега (пересадка в свободную Мегу каждые 30с)", ArfSettings.autoMega, v -> ArfSettings.autoMega = v);
@@ -104,6 +105,16 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Оверлей истории действий на карте", ArfSettings.showHistoryOverlay, v -> ArfSettings.showHistoryOverlay = v);
         addToggle("Метки мест смертей юнитов на карте", ArfSettings.showDeathMarkers, v -> ArfSettings.showDeathMarkers = v);
         addSlider("Длительность тревоги базы (сек)", ArfSettings.baseAlertDurationSec(), 5, 60, 5, v -> ArfSettings.put("base-alert-sec", v));
+
+        body.add("[accent]Быстрый кик в списке игроков (Tab)").left().padTop(10f).padBottom(4f).row();
+        body.table(kickRow -> {
+            kickRow.add("Команда кика:").left().padRight(8f);
+            arc.scene.ui.TextField cmdField = new arc.scene.ui.TextField(ArfSettings.quickKickCommand());
+            cmdField.setMessageText("/votekick (или /kick {name} / #{id})");
+            cmdField.changed(() -> ArfSettings.put("quick-kick-cmd", cmdField.getText()));
+            kickRow.add(cmdField).width(280f).left();
+        }).left().padBottom(4f).row();
+        addToggle("Отправлять команду кика сразу (выкл = вставить в чат)", ArfSettings.quickKickAutoSend(), v -> ArfSettings.put("quick-kick-autosend", v));
 
         body.add("[accent]Переводчик чата (Google Translate, без ключей)").left().padTop(12f).padBottom(4f).row();
         addToggle("Автоперевод входящих сообщений чата", ArfSettings.translateIncoming(), v -> ArfSettings.put("chat-trans-in", v));

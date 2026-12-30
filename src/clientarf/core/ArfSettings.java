@@ -152,6 +152,12 @@ public final class ArfSettings {
     public static boolean griefChatAlerts() { return getBool("grief-chat-alerts", true); }
     public static boolean autoScanAttemOnJoin() { return getBool("auto-scan-attem", false); }
     public static int baseAlertDurationSec() { return Mathf.clamp(getInt("base-alert-sec", 12), 3, 60); }
+    public static int assistFollowRadius() { return Mathf.clamp(getInt("assist-follow-radius", 8), 2, 30); }
+    public static String quickKickCommand() {
+        String cmd = getString("quick-kick-cmd", "/votekick");
+        return cmd == null || cmd.isBlank() ? "/votekick" : cmd.trim();
+    }
+    public static boolean quickKickAutoSend() { return getBool("quick-kick-autosend", true); }
 
     // Chat translator
     public static boolean translateIncoming() { return getBool("chat-trans-in", false); }

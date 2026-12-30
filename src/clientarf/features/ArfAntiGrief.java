@@ -6,8 +6,11 @@ import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Font;
 import arc.graphics.g2d.Lines;
 import arc.math.Mathf;
+import arc.math.geom.Point2;
 import arc.math.geom.Rect;
 import arc.struct.IntMap;
+import arc.struct.IntQueue;
+import arc.struct.ObjectMap;
 import arc.struct.Seq;
 import arc.util.Align;
 import arc.util.Nullable;
@@ -39,29 +42,40 @@ import mindustry.world.blocks.power.PowerNode;
 import mindustry.world.blocks.storage.CoreBlock;
 
 /**
- * Расширенный журнал действий игроков/юнитов, трекер смертей, кэш удалённых блоков (для точной отрисовки спрайта
- * и названия снесённого блока на карте) и сканер/патчер Анти-Attem.
+ * Расширенный журнал действий игроков/юнитов, статистика по каждому игроку (+построено / -сломано / *изменено),
+ * фильтр оверлея по одному игроку, объединение рядом стоящих однотипных удалённых блоков в группы
+ * с общим названием и кэш конфигов для восстановления, плюс сканер/патчер Анти-Attem.
  */
 public final class ArfAntiGrief {
     public enum ActionType {
         BUILD, BREAK, CONFIG, DESTROY, SUSPICIOUS
     }
 
+    public static class PlayerStats {
+        public int built;
+        public int broken;
+        public int configured;
+    }
+
     public static class ActionRecord {
         public final ActionType type;
         public final String actor;
+        public final String actorKey;
         public final String detail;
         public final @Nullable Block block;
         public final int rotation;
+        public final @Nullable Object config;
         public final int tileX, tileY;
         public final long timeMs;
 
-        public ActionRecord(ActionType type, String actor, String detail, @Nullable Block block, int rotation, int tileX, int tileY) {
+        public ActionRecord(ActionType type, String actor, String detail, @Nullable Block block, int rotation, @Nullable Object config, int tileX, int tileY) {
             this.type = type;
             this.actor = actor;
+            this.actorKey = normalizeActorKey(actor);
             this.detail = detail;
             this.block = block;
             this.rotation = rotation;
+            this.config = config;
             this.tileX = tileX;
             this.tileY = tileY;
             this.timeMs = Time.millis();
@@ -98,18 +112,21 @@ public final class ArfAntiGrief {
         }
     }
 
-    private static class TileSnapshot {
-        final Block block;
-        final int rotation;
+    public static class TileSnapshot {
+        public final Block block;
+        public final int rotation;
+        public final @Nullable Object config;
 
-        TileSnapshot(Block block, int rotation) {
+        TileSnapshot(Block block, int rotation, @Nullable Object config) {
             this.block = block;
             this.rotation = rotation;
+            this.config = config;
         }
     }
 
     private static final int MAX_RECORDS = 5000;
     private static final int MAX_DEATHS = 500;
+    private static final PlayerStats EMPTY_STATS = new PlayerStats();
 
     private static final String PATCH_CODE =
         "print \"Patched suspicious logic (Client-Arf)\"\n" +
@@ -125,21 +142,129 @@ public final class ArfAntiGrief {
     private static final Seq<ActionRecord> actions = new Seq<>();
     private static final IntMap<ActionRecord> latestByTile = new IntMap<>();
     private static final IntMap<TileSnapshot> tileBlockCache = new IntMap<>();
+    private static final ObjectMap<String, PlayerStats> playerStats = new ObjectMap<>();
     private static final Seq<DeathRecord> deaths = new Seq<>();
+
+    // Фильтр оверлея истории по конкретному игроку (выбирается из Tab)
+    private static @Nullable String overlayPlayerFilterKey = null;
+    private static @Nullable String overlayPlayerFilterDisplay = null;
+
+    // Переиспользуемые коллекции для кластеризации в draw()
+    private static final Seq<ActionRecord> visibleRecs = new Seq<>();
+    private static final IntQueue clusterQueue = new IntQueue();
 
     private ArfAntiGrief() {}
 
     public static Seq<ActionRecord> getActions() { return actions; }
     public static Seq<DeathRecord> getDeaths() { return deaths; }
 
+    public static String normalizeActorKey(@Nullable String rawName) {
+        if (rawName == null) return "";
+        return Strings.stripColors(rawName).trim().toLowerCase();
+    }
+
+    public static PlayerStats getPlayerStats(@Nullable Player p) {
+        if (p == null) return EMPTY_STATS;
+        return getPlayerStats(p.name);
+    }
+
+    public static PlayerStats getPlayerStats(@Nullable String actorName) {
+        String key = normalizeActorKey(actorName);
+        if (key.isEmpty()) return EMPTY_STATS;
+        PlayerStats st = playerStats.get(key);
+        return st != null ? st : EMPTY_STATS;
+    }
+
+    private static PlayerStats getOrCreateStats(String actorName) {
+        String key = normalizeActorKey(actorName);
+        PlayerStats st = playerStats.get(key);
+        if (st == null) {
+            st = new PlayerStats();
+            playerStats.put(key, st);
+        }
+        return st;
+    }
+
+    public static @Nullable TileSnapshot getTileSnapshot(int tilePos) {
+        return tileBlockCache.get(tilePos);
+    }
+
+    public static boolean hasOverlayPlayerFilter() {
+        return overlayPlayerFilterKey != null && !overlayPlayerFilterKey.isEmpty();
+    }
+
+    public static @Nullable String getOverlayPlayerFilterKey() {
+        return overlayPlayerFilterKey;
+    }
+
+    public static @Nullable String getOverlayPlayerFilterDisplay() {
+        return overlayPlayerFilterDisplay;
+    }
+
+    public static boolean isFilteringPlayer(@Nullable Player p) {
+        if (p == null || overlayPlayerFilterKey == null) return false;
+        return overlayPlayerFilterKey.equals(normalizeActorKey(p.name)) && ArfSettings.showHistoryOverlay;
+    }
+
+    public static void toggleOverlayPlayerFilter(Player p) {
+        if (p == null) return;
+        String key = normalizeActorKey(p.name);
+        if (key.isEmpty()) return;
+
+        if (ArfSettings.showHistoryOverlay && key.equals(overlayPlayerFilterKey)) {
+            clearOverlayPlayerFilter();
+            ArfUtils.toast("[lightgray]Оверлей истории: показаны все игроки");
+        } else {
+            overlayPlayerFilterKey = key;
+            overlayPlayerFilterDisplay = p.coloredName();
+            ArfSettings.showHistoryOverlay = true;
+            ArfSettings.saveToggles();
+            PlayerStats st = getPlayerStats(p);
+            ArfUtils.toast("[#7dd3fc]Оверлей истории: только " + p.coloredName()
+                + " [lime]+" + st.built + " [orange]-" + st.broken + " [sky]*" + st.configured);
+        }
+    }
+
+    public static void clearOverlayPlayerFilter() {
+        overlayPlayerFilterKey = null;
+        overlayPlayerFilterDisplay = null;
+    }
+
+    /** Возвращает последнее действие указанного игрока (для быстрого перехода камеры, если нужно). */
+    public static @Nullable ActionRecord findLatestActionByPlayer(String actorKey) {
+        if (actorKey == null || actorKey.isEmpty()) return null;
+        for (int i = actions.size - 1; i >= 0; i--) {
+            ActionRecord r = actions.get(i);
+            if (actorKey.equals(r.actorKey)) return r;
+        }
+        return null;
+    }
+
+    /** Заполняет out последними действиями игрока за maxAgeMs миллисекунд (используется в режиме противодействия). */
+    public static void collectRecentActionsByPlayer(String actorKey, long maxAgeMs, Seq<ActionRecord> out) {
+        out.clear();
+        if (actorKey == null || actorKey.isEmpty()) return;
+        long cutoff = Time.millis() - maxAgeMs;
+        for (int i = actions.size - 1; i >= 0; i--) {
+            ActionRecord r = actions.get(i);
+            if (r.timeMs < cutoff) break;
+            if (actorKey.equals(r.actorKey)) {
+                out.add(r);
+                if (out.size >= 32) break;
+            }
+        }
+    }
+
     public static void clear() {
         actions.clear();
         latestByTile.clear();
         tileBlockCache.clear();
+        playerStats.clear();
         deaths.clear();
+        clearOverlayPlayerFilter();
     }
 
-    /** Индексирует все существующие блоки на карте после загрузки мира, чтобы всегда знать тип сносимого блока. */
+    /** Индексирует все существующие блоки на карте после загрузки мира, чтобы всегда знать тип и конфиг сносимого блока. */
     public static void snapshotWorld() {
         tileBlockCache.clear();
         if (Vars.world == null || Vars.world.tiles == null) return;
@@ -148,8 +273,18 @@ public final class ArfAntiGrief {
             Block b = t.block();
             if (b != null && b != Blocks.air && !(b instanceof ConstructBlock)) {
                 int rot = t.build != null ? t.build.rotation : 0;
-                tileBlockCache.put(t.pos(), new TileSnapshot(b, rot));
+                Object cfg = safeConfig(t.build);
+                tileBlockCache.put(t.pos(), new TileSnapshot(b, rot, cfg));
             }
+        }
+    }
+
+    private static @Nullable Object safeConfig(@Nullable Building b) {
+        if (b == null) return null;
+        try {
+            return b.config();
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -160,13 +295,13 @@ public final class ArfAntiGrief {
         Block b = t.block();
         if (b instanceof ConstructBlock && t.build instanceof ConstructBlock.ConstructBuild cb) {
             if (cb.current != null && cb.current != Blocks.air) {
-                tileBlockCache.put(t.pos(), new TileSnapshot(cb.current, cb.rotation));
+                tileBlockCache.put(t.pos(), new TileSnapshot(cb.current, cb.rotation, cb.lastConfig));
             }
             return;
         }
         if (b != null && b != Blocks.air && t.isCenter()) {
             int rot = t.build != null ? t.build.rotation : 0;
-            tileBlockCache.put(t.pos(), new TileSnapshot(b, rot));
+            tileBlockCache.put(t.pos(), new TileSnapshot(b, rot, safeConfig(t.build)));
         }
     }
 
@@ -176,7 +311,9 @@ public final class ArfAntiGrief {
         if (e.tile.build instanceof ConstructBlock.ConstructBuild cb) {
             Block real = cb.current != null && cb.current != Blocks.air ? cb.current : cb.previous;
             if (real != null && real != Blocks.air) {
-                tileBlockCache.put(e.tile.pos(), new TileSnapshot(real, cb.rotation));
+                TileSnapshot existing = tileBlockCache.get(e.tile.pos());
+                Object cfg = cb.lastConfig != null ? cb.lastConfig : (existing != null ? existing.config : null);
+                tileBlockCache.put(e.tile.pos(), new TileSnapshot(real, cb.rotation, cfg));
             }
         }
     }
@@ -197,22 +334,32 @@ public final class ArfAntiGrief {
 
         Block block;
         int rotation = 0;
+        Object config = null;
 
         if (e.breaking) {
             // К моменту BlockBuildEndEvent(breaking=true) тайл уже стал Blocks.air — берём реальный блок из кэша!
             TileSnapshot snap = tileBlockCache.get(e.tile.pos());
             block = snap != null ? snap.block : e.tile.block();
             rotation = snap != null ? snap.rotation : 0;
+            config = snap != null ? snap.config : null;
             tileBlockCache.remove(e.tile.pos());
         } else {
             block = e.tile.block();
             rotation = e.tile.build != null ? e.tile.build.rotation : 0;
+            config = safeConfig(e.tile.build);
             if (block != null && block != Blocks.air && !(block instanceof ConstructBlock)) {
-                tileBlockCache.put(e.tile.pos(), new TileSnapshot(block, rotation));
+                tileBlockCache.put(e.tile.pos(), new TileSnapshot(block, rotation, config));
             }
         }
 
         if (block == null || block == Blocks.air) return;
+
+        // Обновляем счётчики статистики игрока
+        if (p != null) {
+            PlayerStats st = getOrCreateStats(p.name);
+            if (e.breaking) st.broken++;
+            else st.built++;
+        }
 
         ActionType type = e.breaking ? ActionType.BREAK : ActionType.BUILD;
 
@@ -236,12 +383,13 @@ public final class ArfAntiGrief {
             (e.breaking ? "Снёс " : "Построил ") + block.localizedName,
             block,
             rotation,
+            config,
             e.tile.x,
             e.tile.y
         ));
     }
 
-    /** Записывает уничтожение союзного блока врагом/взрывом с сохранением типа и поворота блока. */
+    /** Записывает уничтожение союзного блока врагом/взрывом с сохранением типа, поворота и конфига блока. */
     public static void onBlockDestroy(EventType.BlockDestroyEvent e) {
         if (e.tile == null || Vars.player == null) return;
         Building build = e.tile.build;
@@ -250,6 +398,7 @@ public final class ArfAntiGrief {
         if (block == null || block == Blocks.air || block instanceof ConstructBlock) return;
 
         int rot = build.rotation;
+        Object cfg = safeConfig(build);
         tileBlockCache.remove(e.tile.pos());
         addAction(new ActionRecord(
             ActionType.DESTROY,
@@ -257,6 +406,7 @@ public final class ArfAntiGrief {
             "Уничтожен " + block.localizedName,
             block,
             rot,
+            cfg,
             build.tileX(),
             build.tileY()
         ));
@@ -267,9 +417,16 @@ public final class ArfAntiGrief {
         if (e.tile.team != Vars.player.team()) return;
 
         String actor = e.player != null ? e.player.coloredName() : "[lightgray]Логика";
+        if (e.player != null) {
+            getOrCreateStats(e.player.name).configured++;
+        }
+
         Block block = e.tile.block;
         ActionType type = ActionType.CONFIG;
         String detail = "Настроил " + block.localizedName;
+
+        // Обновляем кэш конфига
+        tileBlockCache.put(e.tile.pos(), new TileSnapshot(block, e.tile.rotation, safeConfig(e.tile)));
 
         if (e.tile instanceof PowerNode.PowerNodeBuild pn && e.value instanceof Integer targetPos) {
             if (pn.power != null && pn.power.links.contains(targetPos)) {
@@ -293,7 +450,7 @@ public final class ArfAntiGrief {
             }
         }
 
-        addAction(new ActionRecord(type, actor, detail, block, e.tile.rotation, e.tile.tileX(), e.tile.tileY()));
+        addAction(new ActionRecord(type, actor, detail, block, e.tile.rotation, safeConfig(e.tile), e.tile.tileX(), e.tile.tileY()));
     }
 
     public static void onUnitDestroy(EventType.UnitDestroyEvent e) {
@@ -310,7 +467,7 @@ public final class ArfAntiGrief {
             actions.remove(0);
         }
         actions.add(rec);
-        int key = arc.math.geom.Point2.pack(rec.tileX, rec.tileY);
+        int key = Point2.pack(rec.tileX, rec.tileY);
         latestByTile.put(key, rec);
     }
 
@@ -365,8 +522,9 @@ public final class ArfAntiGrief {
     }
 
     /**
-     * Отрисовывает на карте историю блоков (включая полупрозрачный спрайт, поворот и название удалённых блоков!)
-     * и метки смертей юнитов в пределах видимой области камеры.
+     * Отрисовывает на карте историю блоков с объединением соседних однотипных блоков в единую группу
+     * (одно общее название «Конвейер x12» + игрок вместо кучи наезжающих подписей), поддержкой
+     * фильтра по одному игроку и метками смертей юнитов.
      */
     public static void draw() {
         if (!Vars.state.isGame()) return;
@@ -380,54 +538,10 @@ public final class ArfAntiGrief {
         font.setUseIntegerPositions(false);
         float prevSX = font.getData().scaleX;
         float prevSY = font.getData().scaleY;
-        font.getData().setScale(0.17f);
+        font.getData().setScale(0.18f);
 
         if (ArfSettings.showHistoryOverlay) {
-            for (ActionRecord r : latestByTile.values()) {
-                float offset = r.block != null ? r.block.offset : 0f;
-                float wx = r.tileX * Vars.tilesize + offset;
-                float wy = r.tileY * Vars.tilesize + offset;
-                if (!bounds.contains(wx, wy)) continue;
-
-                float size = r.block != null ? r.block.size * Vars.tilesize : Vars.tilesize;
-                Color col = switch (r.type) {
-                    case BUILD -> Pal.heal;
-                    case BREAK -> Color.orange;
-                    case CONFIG -> Color.sky;
-                    case DESTROY -> Color.coral;
-                    case SUSPICIOUS -> Color.scarlet;
-                };
-
-                // Для удалённых/уничтоженных блоков (или если клетка сейчас пуста) рисуем сам спрайт блока с поворотом!
-                boolean isRemoved = r.type == ActionType.BREAK || r.type == ActionType.DESTROY || r.type == ActionType.SUSPICIOUS;
-                Tile liveTile = Vars.world.tile(r.tileX, r.tileY);
-                boolean tileEmpty = liveTile == null || liveTile.block() == Blocks.air;
-
-                if (r.block != null && r.block != Blocks.air && r.block.fullIcon != null && (isRemoved || tileEmpty)) {
-                    Draw.color(col, 0.55f);
-                    Draw.rect(r.block.fullIcon, wx, wy, r.block.rotate ? r.rotation * 90f : 0f);
-                    Draw.color();
-                }
-
-                // Контур блока
-                Lines.stroke(1.4f, col);
-                Lines.rect(wx - size / 2f, wy - size / 2f, size, size);
-
-                // Подписи: сверху имя игрока, чуть ниже — название типа блока
-                String actorClean = Strings.stripColors(r.actor);
-                String blockName = r.block != null ? r.block.localizedName : "";
-                float topY = wy + size / 2f + 3.5f;
-
-                if (!blockName.isEmpty()) {
-                    font.setColor(Color.white);
-                    font.draw(blockName, wx, topY, 0f, Align.center, false);
-                    font.setColor(col);
-                    font.draw(actorClean, wx, topY + 4.2f, 0f, Align.center, false);
-                } else {
-                    font.setColor(col);
-                    font.draw(actorClean, wx, topY, 0f, Align.center, false);
-                }
-            }
+            drawHistoryOverlay(bounds, font);
         }
 
         if (ArfSettings.showDeathMarkers) {
@@ -435,7 +549,6 @@ public final class ArfAntiGrief {
                 DeathRecord d = deaths.get(i);
                 if (!bounds.contains(d.worldX, d.worldY)) continue;
 
-                // Мини-иконка погибшего юнита + красный крест
                 if (d.unitType.fullIcon != null) {
                     Draw.color(Color.scarlet, 0.6f);
                     Draw.rect(d.unitType.fullIcon, d.worldX, d.worldY, 10f, 10f);
@@ -454,5 +567,133 @@ public final class ArfAntiGrief {
         font.getData().setScale(prevSX, prevSY);
         font.setUseIntegerPositions(prevInt);
         Draw.reset();
+    }
+
+    private static void drawHistoryOverlay(Rect bounds, Font font) {
+        visibleRecs.clear();
+        String filterKey = overlayPlayerFilterKey;
+
+        for (ActionRecord r : latestByTile.values()) {
+            if (filterKey != null && !filterKey.equals(r.actorKey)) continue;
+            float offset = r.block != null ? r.block.offset : 0f;
+            float wx = r.tileX * Vars.tilesize + offset;
+            float wy = r.tileY * Vars.tilesize + offset;
+            if (!bounds.contains(wx, wy)) continue;
+            visibleRecs.add(r);
+        }
+
+        if (visibleRecs.isEmpty()) return;
+
+        int n = visibleRecs.size;
+        boolean[] visited = new boolean[n];
+
+        // 1. Сначала рисуем спрайты и лёгкие контуры каждого блока
+        for (int i = 0; i < n; i++) {
+            ActionRecord r = visibleRecs.get(i);
+            float offset = r.block != null ? r.block.offset : 0f;
+            float wx = r.tileX * Vars.tilesize + offset;
+            float wy = r.tileY * Vars.tilesize + offset;
+            float size = r.block != null ? r.block.size * Vars.tilesize : Vars.tilesize;
+            Color col = colorForAction(r.type);
+
+            boolean isRemoved = r.type == ActionType.BREAK || r.type == ActionType.DESTROY || r.type == ActionType.SUSPICIOUS;
+            Tile liveTile = Vars.world.tile(r.tileX, r.tileY);
+            boolean tileEmpty = liveTile == null || liveTile.block() == Blocks.air;
+
+            if (r.block != null && r.block != Blocks.air && r.block.fullIcon != null && (isRemoved || tileEmpty)) {
+                Draw.color(col, 0.55f);
+                Draw.rect(r.block.fullIcon, wx, wy, r.block.rotate ? r.rotation * 90f : 0f);
+                Draw.color();
+            }
+
+            Lines.stroke(1.1f, Tmp.c1.set(col).a(0.65f));
+            Lines.rect(wx - size / 2f, wy - size / 2f, size, size);
+        }
+
+        // 2. Объединяем идущие рядом однотипные блоки (одного типа, действия и игрока) в кластеры с общей подписью
+        for (int i = 0; i < n; i++) {
+            if (visited[i]) continue;
+            visited[i] = true;
+
+            ActionRecord seed = visibleRecs.get(i);
+            clusterQueue.clear();
+            clusterQueue.addLast(i);
+
+            int count = 0;
+            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
+            float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            float sumX = 0f, sumY = 0f;
+            int stepTiles = (seed.block != null ? seed.block.size : 1) + 1;
+
+            while (!clusterQueue.isEmpty()) {
+                int idx = clusterQueue.removeFirst();
+                ActionRecord cur = visibleRecs.get(idx);
+                float off = cur.block != null ? cur.block.offset : 0f;
+                float wx = cur.tileX * Vars.tilesize + off;
+                float wy = cur.tileY * Vars.tilesize + off;
+                float half = (cur.block != null ? cur.block.size * Vars.tilesize : Vars.tilesize) * 0.5f;
+
+                count++;
+                sumX += wx;
+                sumY += wy;
+                if (wx - half < minX) minX = wx - half;
+                if (wy - half < minY) minY = wy - half;
+                if (wx + half > maxX) maxX = wx + half;
+                if (wy + half > maxY) maxY = wy + half;
+
+                if (seed.block == null) continue;
+
+                for (int j = 0; j < n; j++) {
+                    if (visited[j]) continue;
+                    ActionRecord cand = visibleRecs.get(j);
+                    if (cand.block != seed.block || cand.type != seed.type) continue;
+                    if (!cand.actorKey.equals(seed.actorKey)) continue;
+                    if (Math.abs(cand.tileX - cur.tileX) <= stepTiles && Math.abs(cand.tileY - cur.tileY) <= stepTiles) {
+                        visited[j] = true;
+                        clusterQueue.addLast(j);
+                    }
+                }
+            }
+
+            Color col = colorForAction(seed.type);
+            float cx = sumX / count;
+            float labelY;
+
+            if (count > 1) {
+                // Общая рамка объединённой группы однотипных блоков
+                Lines.stroke(1.6f, col);
+                Lines.rect(minX - 1.5f, minY - 1.5f, (maxX - minX) + 3f, (maxY - minY) + 3f);
+                cx = (minX + maxX) * 0.5f;
+                labelY = maxY + 4.5f;
+            } else {
+                labelY = maxY + 3.5f;
+            }
+
+            String actorClean = Strings.stripColors(seed.actor);
+            String blockName = seed.block != null ? seed.block.localizedName : "";
+            String title = !blockName.isEmpty()
+                ? (count > 1 ? blockName + " x" + count : blockName)
+                : (count > 1 ? "x" + count : "");
+
+            if (!title.isEmpty()) {
+                font.setColor(Color.white);
+                font.draw(title, cx, labelY, 0f, Align.center, false);
+                font.setColor(col);
+                font.draw(actorClean, cx, labelY + 4.6f, 0f, Align.center, false);
+            } else {
+                font.setColor(col);
+                font.draw(actorClean, cx, labelY, 0f, Align.center, false);
+            }
+        }
+    }
+
+    private static Color colorForAction(ActionType type) {
+        return switch (type) {
+            case BUILD -> Pal.heal;
+            case BREAK -> Color.orange;
+            case CONFIG -> Color.sky;
+            case DESTROY -> Color.coral;
+            case SUSPICIOUS -> Color.scarlet;
+        };
     }
 }
