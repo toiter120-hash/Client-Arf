@@ -47,19 +47,19 @@ public class ArfCoreItemsHud {
             hdr.touchable = Touchable.enabled;
             hdr.add("[#7dd3fc]≡ Ресурсы ядра").left().padRight(8f);
 
-            hdr.button(Icon.chartBar, Styles.clearNoneTogglei, () -> {
+            hdr.button(Icon.chartBar, Styles.clearNoneTogglei, 14f, () -> {
                 showRates = !showRates;
                 ArfSettings.put("corehud-rates", showRates);
                 rebuildGrid();
-            }).checked(b -> showRates).size(22f).padRight(2f).tooltip("Показывать приток/расход в секунду");
+            }).checked(b -> showRates).size(24f).padRight(2f).tooltip("Показывать приток/расход в секунду");
 
-            hdr.button(Icon.refresh, Styles.cleari, this::resetToTopCenter)
-                .size(22f).padRight(2f).tooltip("Вернуть в верхний центр экрана");
+            hdr.button(Icon.refresh, Styles.cleari, 14f, this::resetToTopCenter)
+                .size(24f).padRight(2f).tooltip("Вернуть в верхний центр экрана");
 
-            hdr.button(Icon.cancel, Styles.cleari, () -> {
+            hdr.button(Icon.cancel, Styles.cleari, 14f, () -> {
                 ArfSettings.showCoreHud = false;
                 ArfSettings.saveToggles();
-            }).size(22f).tooltip("Скрыть окно ресурсов ядра");
+            }).size(24f).tooltip("Скрыть окно ресурсов ядра");
 
             hdr.addListener(new InputListener() {
                 float dragX, dragY;

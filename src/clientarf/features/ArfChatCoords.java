@@ -1,6 +1,5 @@
 package clientarf.features;
 
-import arc.Core;
 import arc.graphics.Color;
 import arc.graphics.g2d.Draw;
 import arc.graphics.g2d.Font;
@@ -22,7 +21,7 @@ import java.util.regex.Pattern;
 
 /**
  * Автоматически извлекает координаты из всех сообщений чата (игроков, серверов и плагинов)
- * и позволяет мгновенно перемещать камеру игрока к ним (Alt+G, клик по кнопкам в чате или на панели).
+ * и позволяет мгновенно перемещать камеру игрока к ним (Alt+G, клик по списку в чате или на панели).
  */
 public final class ArfChatCoords {
     public static class CoordEntry {
@@ -39,15 +38,18 @@ public final class ArfChatCoords {
         }
     }
 
-    // Поддерживает форматы: (123, 45), [123,45], 123, 45, 123;45, x:123 y:45, x=123 y=45
-    private static final Pattern COORD_BRACKETS = Pattern.compile("[(\\[{]\\s*(\\d{1,4})\\s*[,;\\s]\\s*(\\d{1,4})\\s*[)\\]}]");
+    // Поддерживает форматы:
+    // (123, 45), [123 45], x:123 y:45, 123, 45, 123;45, 123/45, а также «123 45» через пробел
+    private static final Pattern COORD_BRACKETS = Pattern.compile("[(\\[{]\\s*(\\d{1,4})\\s*[,;:/\\s]+\\s*(\\d{1,4})\\s*[)\\]}]");
     private static final Pattern COORD_XY = Pattern.compile("(?i)\\bx\\s*[:=]?\\s*(\\d{1,4})\\s*[,;\\s]+y\\s*[:=]?\\s*(\\d{1,4})\\b");
-    private static final Pattern COORD_COMMA = Pattern.compile("(?<!\\d)(\\d{1,4})\\s*[,;]\\s*(\\d{1,4})(?!\\d)");
+    private static final Pattern COORD_DELIM = Pattern.compile("(?<![\\d:#])(\\d{1,4})\\s*[,;/]\\s*(\\d{1,4})(?![\\d:])");
+    private static final Pattern COORD_SPACE = Pattern.compile("(?<![\\d:#.])(\\d{1,4})\\s+(\\d{1,4})(?![\\d:.])");
 
-    private static final int MAX_ENTRIES = 30;
+    private static final int MAX_ENTRIES = 40;
     private static final Seq<CoordEntry> entries = new Seq<>();
 
     private static String lastSeenTopMessage = null;
+    private static int lastSeenCount = 0;
     private static float pollTimer = 0f;
     private static int cycleIndex = 0;
 
@@ -71,6 +73,7 @@ public final class ArfChatCoords {
     public static void clear() {
         entries.clear();
         lastSeenTopMessage = null;
+        lastSeenCount = 0;
         cycleIndex = 0;
         beaconUntilMs = 0L;
     }
@@ -79,19 +82,19 @@ public final class ArfChatCoords {
     public static void update() {
         if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.chatfrag == null) return;
         pollTimer += Time.delta;
-        if (pollTimer < 12f) return;
+        if (pollTimer < 5f) return;
         pollTimer = 0f;
 
-        try {
-            @SuppressWarnings("unchecked")
-            Seq<String> messages = Reflect.get(Vars.ui.chatfrag, "messages");
-            if (messages == null || messages.isEmpty()) return;
+        Seq<String> messages = getChatMessages();
+        if (messages == null || messages.isEmpty()) return;
 
-            String top = messages.first();
-            if (top == null || top.equals(lastSeenTopMessage)) return;
+        String top = messages.first();
+        if (top == null) return;
+        if (messages.size == lastSeenCount && top.equals(lastSeenTopMessage)) return;
 
-            // Проходим новые сообщения с конца нового блока до lastSeenTopMessage (не больше 15 штук)
-            int stopIdx = Math.min(messages.size, 15);
+        // Новые сообщения в ChatFragment.addMessage вставляются в начало списка (индекс 0)
+        int stopIdx = Math.min(messages.size, 30);
+        if (lastSeenTopMessage != null) {
             for (int i = 0; i < stopIdx; i++) {
                 String msg = messages.get(i);
                 if (msg != null && msg.equals(lastSeenTopMessage)) {
@@ -99,11 +102,33 @@ public final class ArfChatCoords {
                     break;
                 }
             }
-            for (int i = stopIdx - 1; i >= 0; i--) {
-                scanMessage(messages.get(i));
-            }
-            lastSeenTopMessage = top;
-        } catch (Throwable ignored) {}
+        }
+        for (int i = stopIdx - 1; i >= 0; i--) {
+            scanMessage(messages.get(i));
+        }
+
+        lastSeenTopMessage = top;
+        lastSeenCount = messages.size;
+    }
+
+    /** Принудительно пересканирует все сообщения, находящиеся сейчас в чате. */
+    public static void rescanAllChat() {
+        Seq<String> messages = getChatMessages();
+        if (messages == null || messages.isEmpty()) return;
+        for (int i = Math.min(messages.size - 1, 60); i >= 0; i--) {
+            scanMessage(messages.get(i));
+        }
+        lastSeenTopMessage = messages.first();
+        lastSeenCount = messages.size;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Seq<String> getChatMessages() {
+        try {
+            return Reflect.get(Vars.ui.chatfrag, "messages");
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     /** Разбирает одно сообщение чата и сохраняет найденные валидные координаты карты. */
@@ -112,29 +137,43 @@ public final class ArfChatCoords {
         String clean = Strings.stripColors(rawMessage).trim();
         if (clean.isEmpty()) return;
 
-        // Пропускаем собственные тосты перелёта камеры, чтобы не дублировать
+        // Пропускаем собственные системные тосты перелёта
         if (clean.startsWith("[Arf] Камера →")) return;
+
+        // Отделяем текст сообщения от имени отправителя (чтобы цифры в нике типа Player120: не путали парсер)
+        String body = clean;
+        int colonIdx = clean.indexOf(':');
+        if (colonIdx > 0 && colonIdx < 36 && colonIdx + 1 < clean.length()) {
+            // Убеждаемся, что перед двоеточием не "x:"
+            String before = clean.substring(0, colonIdx).trim();
+            if (!before.equalsIgnoreCase("x")) {
+                body = clean.substring(colonIdx + 1).trim();
+            }
+        }
 
         int maxW = Vars.world.width();
         int maxH = Vars.world.height();
         boolean matched = false;
 
-        matched |= extractWithPattern(COORD_BRACKETS, clean, maxW, maxH);
-        matched |= extractWithPattern(COORD_XY, clean, maxW, maxH);
+        matched |= extractWithPattern(COORD_BRACKETS, body, clean, maxW, maxH);
+        matched |= extractWithPattern(COORD_XY, body, clean, maxW, maxH);
         if (!matched) {
-            extractWithPattern(COORD_COMMA, clean, maxW, maxH);
+            matched |= extractWithPattern(COORD_DELIM, body, clean, maxW, maxH);
+        }
+        if (!matched) {
+            extractWithPattern(COORD_SPACE, body, clean, maxW, maxH);
         }
     }
 
-    private static boolean extractWithPattern(Pattern pattern, String clean, int maxW, int maxH) {
-        Matcher m = pattern.matcher(clean);
+    private static boolean extractWithPattern(Pattern pattern, String body, String fullPreview, int maxW, int maxH) {
+        Matcher m = pattern.matcher(body);
         boolean any = false;
         while (m.find()) {
             try {
                 int x = Integer.parseInt(m.group(1));
                 int y = Integer.parseInt(m.group(2));
                 if (x >= 0 && y >= 0 && x < maxW && y < maxH) {
-                    recordCoord(x, y, clean);
+                    recordCoord(x, y, fullPreview);
                     any = true;
                 }
             } catch (NumberFormatException ignored) {}
@@ -145,15 +184,15 @@ public final class ArfChatCoords {
     private static void recordCoord(int x, int y, String preview) {
         ArfCamera.lastTileCoords.set(x, y);
 
-        // Не дублируем подряд одинаковые координаты
-        if (!entries.isEmpty()) {
-            CoordEntry prev = entries.peek();
-            if (prev.tileX == x && prev.tileY == y && Time.millis() - prev.timeMs < 5000L) {
+        // Не дублируем подряд одинаковые координаты из того же сообщения
+        for (int i = entries.size - 1; i >= Math.max(0, entries.size - 3); i--) {
+            CoordEntry prev = entries.get(i);
+            if (prev.tileX == x && prev.tileY == y && Time.millis() - prev.timeMs < 4000L) {
                 return;
             }
         }
 
-        String clipped = preview.length() > 64 ? preview.substring(0, 64) + "..." : preview;
+        String clipped = preview.length() > 56 ? preview.substring(0, 56) + "..." : preview;
         if (entries.size >= MAX_ENTRIES) entries.remove(0);
         entries.add(new CoordEntry(x, y, clipped));
         cycleIndex = entries.size - 1;
@@ -161,6 +200,7 @@ public final class ArfChatCoords {
 
     /** Перемещает камеру к последним координатам из чата. */
     public static void jumpToLatest() {
+        rescanAllChat();
         if (entries.isEmpty()) {
             if (ArfCamera.lastTileCoords.x >= 0) {
                 jumpTo((int) ArfCamera.lastTileCoords.x, (int) ArfCamera.lastTileCoords.y, null);
@@ -176,6 +216,7 @@ public final class ArfChatCoords {
 
     /** Переключает камеру по предыдущим координатам из чата (Alt+Shift+G). */
     public static void jumpToPrevious() {
+        rescanAllChat();
         if (entries.isEmpty()) {
             ArfUtils.toast("[lightgray]В чате пока нет координат");
             return;

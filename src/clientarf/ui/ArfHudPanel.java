@@ -7,11 +7,14 @@ import arc.scene.Group;
 import arc.scene.event.InputEvent;
 import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
+import arc.scene.style.Drawable;
 import arc.scene.ui.layout.Table;
 import clientarf.core.ArfCamera;
 import clientarf.core.ArfSettings;
 import clientarf.core.ArfUtils;
+import clientarf.features.ArfAutoDrill;
 import clientarf.features.ArfAutoPilot;
+import clientarf.features.ArfChatCoords;
 import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPowerFixer;
 import mindustry.Vars;
@@ -26,10 +29,15 @@ import mindustry.ui.dialogs.BaseDialog;
 import mindustry.world.blocks.power.PowerGraph;
 
 /**
- * Свободно перетаскиваемая и сворачиваемая HUD-панель Client-Arf с сохранением позиции.
- * Перетаскивается за верхнюю полосу «≡ Client-Arf», сворачивается по CapsLock или кнопке.
+ * Свободно перетаскиваемая и сворачиваемая HUD-панель Client-Arf с сохранением позиции
+ * и аккуратными пропорциональными иконками без наездов.
  */
 public class ArfHudPanel {
+    private static final float BTN_SIZE = 32f;
+    private static final float ICON_SIZE = 18f;
+    private static final float HDR_BTN_SIZE = 26f;
+    private static final float HDR_ICON_SIZE = 15f;
+
     private final ArfWaveInfoDialog waveDialog;
     private final ArfMapInfoDialog mapDialog;
     private final ArfFindDialog findDialog;
@@ -78,26 +86,26 @@ public class ArfHudPanel {
         window = new Table(Styles.black6);
         window.name = "client-arf-hud";
         window.touchable = Touchable.enabled;
-        window.margin(5f);
+        window.margin(6f);
         window.visible(() -> Vars.state.isGame() && Vars.ui.hudfrag.shown);
 
-        // Перетаскиваемая шапка панели (всегда видна, можно двигать в любом состоянии)
+        // Перетаскиваемая шапка панели
         window.table(header -> {
             header.touchable = Touchable.enabled;
 
-            header.add("[#7dd3fc]≡ Client-Arf").left().growX().padLeft(2f).padRight(6f);
+            header.add("[#7dd3fc]≡ Client-Arf").left().growX().padLeft(2f).padRight(8f);
 
-            header.button(Icon.terminal, Styles.cleari, cmdDialog::show)
-                .size(26f).tooltip("Командная строка (Ctrl+K)");
+            header.button(Icon.terminal, Styles.cleari, HDR_ICON_SIZE, cmdDialog::show)
+                .size(HDR_BTN_SIZE).pad(1f).tooltip("Командная строка (Ctrl+K)");
 
-            header.button(Icon.refresh, Styles.cleari, this::resetPosition)
-                .size(26f).tooltip("Сбросить позицию панели");
+            header.button(Icon.refresh, Styles.cleari, HDR_ICON_SIZE, this::resetPosition)
+                .size(HDR_BTN_SIZE).pad(1f).tooltip("Сбросить позицию панели");
 
-            header.button(Icon.downOpen, Styles.clearNoneTogglei, () -> {
+            header.button(Icon.downOpen, Styles.clearNoneTogglei, HDR_ICON_SIZE, () -> {
                 ArfSettings.panelVisible = !ArfSettings.panelVisible;
                 ArfSettings.saveToggles();
             }).checked(b -> ArfSettings.panelVisible)
-              .size(26f).tooltip("Свернуть / развернуть панель (CapsLock)");
+              .size(HDR_BTN_SIZE).pad(1f).tooltip("Свернуть / развернуть панель (CapsLock)");
 
             header.addListener(new InputListener() {
                 float dragX, dragY;
@@ -116,7 +124,7 @@ public class ArfHudPanel {
                     savePos();
                 }
             });
-        }).growX().padBottom(3f).row();
+        }).growX().padBottom(4f).row();
 
         // Сворачиваемое тело с иконками
         window.collapser(this::buildPanelBody, false, () -> ArfSettings.panelVisible).left();
@@ -131,7 +139,6 @@ public class ArfHudPanel {
                 lastExpanded = ArfSettings.panelVisible;
                 float prevTop = window.y + window.getHeight();
                 window.pack();
-                // Оставляем верхнюю шапку на месте при сворачивании/разворачивании
                 window.setPosition(window.x, prevTop - window.getHeight());
             }
             window.pack();
@@ -145,7 +152,7 @@ public class ArfHudPanel {
     private void buildPanelBody(Table panel) {
         panel.marginTop(2f);
 
-        // 1. Полосы энергии (баланс и запас батарей)
+        // 1. Полосы энергии
         Bar powerBar = new Bar(
             () -> {
                 PowerGraph g = ArfPowerFixer.getMainGraph();
@@ -172,21 +179,21 @@ public class ArfHudPanel {
             }
         );
 
-        panel.add(powerBar).width(264f).height(16f).padBottom(3f).row();
-        panel.add(batteryBar).width(264f).height(16f).padBottom(6f).row();
+        panel.add(powerBar).width(288f).height(16f).padBottom(3f).row();
+        panel.add(batteryBar).width(288f).height(16f).padBottom(6f).row();
 
-        // 2. Оверлеи
+        // 2. Оверлеи (ровно 8 кнопок по 32+4 = 288px)
         panel.add("[lightgray]Оверлеи").left().padBottom(2f).row();
         panel.table(row -> {
-            toggleIcon(row, Icon.turret, "Радиус вражеских турелей (Alt+R)", () -> ArfSettings.showEnemyTurrets, () -> {
+            toggleIcon(row, Icon.turret, "Зона вражеских турелей (Alt+R)", () -> ArfSettings.showEnemyTurrets, () -> {
                 ArfSettings.showEnemyTurrets = !ArfSettings.showEnemyTurrets;
                 ArfSettings.saveToggles();
             });
-            toggleIcon(row, Icon.defense, "Радиус союзных турелей (Alt+Y)", () -> ArfSettings.showAllyTurrets, () -> {
+            toggleIcon(row, Icon.defense, "Зона союзных турелей (Alt+Y)", () -> ArfSettings.showAllyTurrets, () -> {
                 ArfSettings.showAllyTurrets = !ArfSettings.showAllyTurrets;
                 ArfSettings.saveToggles();
             });
-            toggleIcon(row, Icon.upOpen, "Радиус ускорителей и щитов (Alt+Shift+R)", () -> ArfSettings.showOverdrives, () -> {
+            toggleIcon(row, Icon.upOpen, "Зона ускорителей и щитов (Alt+Shift+R)", () -> ArfSettings.showOverdrives, () -> {
                 ArfSettings.showOverdrives = !ArfSettings.showOverdrives;
                 ArfSettings.saveToggles();
             });
@@ -212,15 +219,14 @@ public class ArfHudPanel {
             });
         }).left().padBottom(5f).row();
 
-        // 3. Автоматизация
+        // 3. Автоматизация (8 кнопок)
         panel.add("[lightgray]Автоматизация").left().padBottom(2f).row();
         panel.table(row -> {
             toggleIcon(row, Icon.hammer, "Автостройка (Alt+B)", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.BUILD,
                 () -> ArfAutoPilot.toggleMode(ArfAutoPilot.Mode.BUILD));
             toggleIcon(row, Icon.pick, "Автокопание (Alt+M)", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.MINE,
                 () -> ArfAutoPilot.toggleMode(ArfAutoPilot.Mode.MINE));
-            row.button(Icon.filter, Styles.cleari, mineFilterDialog::show)
-                .size(31f).pad(1f).tooltip("Фильтр руд автокопания");
+            actionIcon(row, Icon.filter, "Фильтр руд автокопания", mineFilterDialog::show);
             toggleIcon(row, Icon.wrench, "Авторемонт зданий", () -> ArfAutoPilot.getMode() == ArfAutoPilot.Mode.REPAIR,
                 () -> ArfAutoPilot.toggleMode(ArfAutoPilot.Mode.REPAIR));
             toggleIcon(row, Icon.box, "Умный автоперенос (Alt+T)", () -> ArfSettings.autoTransfer, () -> {
@@ -233,8 +239,7 @@ public class ArfHudPanel {
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Автострельба: " + (ArfSettings.autoShoot ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
-            row.button(Icon.power, Styles.cleari, () -> ArfPowerFixer.fixPower(true))
-                .size(31f).pad(1f).tooltip("Починить разорванные энергосети");
+            actionIcon(row, Icon.power, "Починить разорванные энергосети", () -> ArfPowerFixer.fixPower(true));
             toggleIcon(row, Icon.eye, "Оверлей истории и удалённых блоков (Alt+H)", () -> ArfSettings.showHistoryOverlay, () -> {
                 ArfSettings.showHistoryOverlay = !ArfSettings.showHistoryOverlay;
                 ArfSettings.saveToggles();
@@ -245,12 +250,11 @@ public class ArfHudPanel {
         panel.add("[lightgray]Логистика и стройка").left().padBottom(2f).row();
         panel.table(row -> {
             toggleIcon(row, Icon.terrain, "Авторасстановка буров и конвейеров (Alt+D)",
-                clientarf.features.ArfAutoDrill::isActive, () -> {
-                    if (clientarf.features.ArfAutoDrill.isActive()) clientarf.features.ArfAutoDrill.cancel();
-                    else clientarf.features.ArfAutoDrill.start();
+                ArfAutoDrill::isActive, () -> {
+                    if (ArfAutoDrill.isActive()) ArfAutoDrill.cancel();
+                    else ArfAutoDrill.start();
                 });
-            row.button(Icon.resize, Styles.cleari, prodAnalyzer::startSelection)
-                .size(31f).pad(1f).tooltip("Анализатор производства в области (Alt+A)");
+            actionIcon(row, Icon.resize, "Анализатор производства в области (Alt+A)", prodAnalyzer::startSelection);
             toggleIcon(row, Icon.link, "Скан лент и труб при наведении (Alt+L)", () -> ArfSettings.showTransportScan, () -> {
                 ArfSettings.showTransportScan = !ArfSettings.showTransportScan;
                 ArfSettings.saveToggles();
@@ -261,42 +265,42 @@ public class ArfHudPanel {
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Быстрые схемы: " + (ArfSettings.showQuickSchems ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
-        }).left().padBottom(5f).row();
-
-        // 5. Окна и инструменты
-        panel.add("[lightgray]Инструменты и окна").left().padBottom(2f).row();
-        panel.table(row -> {
-            row.button(Icon.zoom, Styles.cleari, findDialog::show).size(31f).pad(1f).tooltip("Поиск блока / руды (Ctrl+F)");
-            row.button(Icon.waves, Styles.cleari, waveDialog::show).size(31f).pad(1f).tooltip("Информация о волнах");
-            row.button(Icon.map, Styles.cleari, mapDialog::show).size(31f).pad(1f).tooltip("Информация о карте и рудах");
-            row.button(Icon.logic, Styles.cleari, () -> logicDialog.showTab(0)).size(31f).pad(1f).tooltip("Поиск логики / Юниты / Анти-Attem");
-            row.button(Icon.players, Styles.cleari, unitDialog::show).size(31f).pad(1f).tooltip("Выбор юнита (Alt+U)");
-            row.button(Icon.book, Styles.cleari, () -> logDialog.showTab(0)).size(31f).pad(1f).tooltip("История, тревоги и метки (Alt+P)");
             toggleIcon(row, Icon.lock, "Без скольжения юнита после остановки (Alt+S)", () -> ArfSettings.noUnitSlide, () -> {
                 ArfSettings.noUnitSlide = !ArfSettings.noUnitSlide;
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Без скольжения юнита: " + (ArfSettings.noUnitSlide ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
-            row.button(Icon.settings, Styles.cleari, settingsDialog::show).size(31f).pad(1f).tooltip("Настройки Client-Arf");
         }).left().padBottom(5f).row();
 
-        // 5. Строка состояния (режим автопилота + координаты из чата + переход к тревоге)
+        // 5. Инструменты и окна (8 кнопок)
+        panel.add("[lightgray]Инструменты и окна").left().padBottom(2f).row();
+        panel.table(row -> {
+            actionIcon(row, Icon.zoom, "Поиск блока / руды (Ctrl+F)", findDialog::show);
+            actionIcon(row, Icon.waves, "Информация о волнах", waveDialog::show);
+            actionIcon(row, Icon.map, "Информация о карте и рудах", mapDialog::show);
+            actionIcon(row, Icon.logic, "Поиск логики / Юниты / Анти-Attem", () -> logicDialog.showTab(0));
+            actionIcon(row, Icon.players, "Выбор юнита (Alt+U)", unitDialog::show);
+            actionIcon(row, Icon.book, "История, тревоги и метки (Alt+P)", () -> logDialog.showTab(0));
+            actionIcon(row, Icon.chat, "Список координат из чата (Shift+клик / Alt+G — сразу к последним)", () -> {
+                if (Core.input.shift()) ArfChatCoords.jumpToLatest();
+                else chatCoordsHud.showDialog();
+            });
+            actionIcon(row, Icon.settings, "Настройки Client-Arf", settingsDialog::show);
+        }).left().padBottom(5f).row();
+
+        // 6. Строка состояния
         panel.table(status -> {
             status.label(() -> {
                 String ap = ArfAutoPilot.isActive() ? "[accent]" + ArfAutoPilot.getMode().displayName : "[lightgray]Ожидание";
+                int coords = ArfChatCoords.all().size;
                 int alerts = ArfOverlays.getBaseAlerts().size;
-                return ap + (alerts > 0 ? "  [scarlet]Тревоги: " + alerts : "");
+                StringBuilder sb = new StringBuilder(ap);
+                if (coords > 0) sb.append("  [#7dd3fc]Чат: ").append(coords);
+                if (alerts > 0) sb.append("  [scarlet]Тревоги: ").append(alerts);
+                return sb.toString();
             }).left().growX();
 
-            status.button(Icon.chat, Styles.cleari, () -> {
-                if (Core.input.shift()) {
-                    clientarf.features.ArfChatCoords.jumpToLatest();
-                } else {
-                    chatCoordsHud.showDialog();
-                }
-            }).size(26f).tooltip("Координаты из чата (клик — список, Shift+клик / Alt+G — сразу к последним)");
-
-            status.button(Icon.warning, Styles.cleari, () -> {
+            status.button(Icon.warning, Styles.cleari, HDR_ICON_SIZE, () -> {
                 var alerts = ArfOverlays.getBaseAlerts();
                 if (!alerts.isEmpty()) {
                     var last = alerts.peek();
@@ -304,12 +308,13 @@ public class ArfHudPanel {
                 } else {
                     logDialog.showTab(1);
                 }
-            }).size(26f).tooltip("Перейти к последней тревоге базы");
+            }).size(HDR_BTN_SIZE).pad(1f).tooltip("Перейти к последней тревоге базы");
 
-            status.button(Icon.cancel, Styles.cleari, () -> {
+            status.button(Icon.cancel, Styles.cleari, HDR_ICON_SIZE, () -> {
                 ArfAutoPilot.stop();
+                ArfAutoDrill.cancel();
                 ArfCamera.reset();
-            }).size(26f).tooltip("Остановить автопилот и сбросить камеру (Alt+X)");
+            }).size(HDR_BTN_SIZE).pad(1f).tooltip("Остановить автопилот и сбросить камеру (Alt+X)");
         }).growX();
     }
 
@@ -345,11 +350,18 @@ public class ArfHudPanel {
         ArfSettings.put("panel-y", window.y);
     }
 
-    private static void toggleIcon(Table row, arc.scene.style.Drawable icon, String tooltip, arc.func.Boolp checked, Runnable onClick) {
-        row.button(icon, Styles.clearNoneTogglei, onClick)
+    private static void toggleIcon(Table row, Drawable icon, String tooltip, arc.func.Boolp checked, Runnable onClick) {
+        row.button(icon, Styles.clearNoneTogglei, ICON_SIZE, onClick)
             .checked(b -> checked.get())
-            .size(31f)
-            .pad(1f)
+            .size(BTN_SIZE)
+            .pad(2f)
+            .tooltip(tooltip);
+    }
+
+    private static void actionIcon(Table row, Drawable icon, String tooltip, Runnable onClick) {
+        row.button(icon, Styles.cleari, ICON_SIZE, onClick)
+            .size(BTN_SIZE)
+            .pad(2f)
             .tooltip(tooltip);
     }
 
@@ -367,7 +379,7 @@ public class ArfHudPanel {
                 int c = 0;
                 for (Item item : ores) {
                     grid.button(b -> {
-                        b.image(item.uiIcon).size(24f).padRight(6f);
+                        b.image(item.uiIcon).size(22f).padRight(6f);
                         b.add(item.localizedName);
                     }, Styles.togglet, () -> {
                         if (ArfAutoPilot.getMineFilter().contains(item)) ArfAutoPilot.getMineFilter().remove(item);
@@ -376,7 +388,7 @@ public class ArfHudPanel {
                     if (++c % 3 == 0) grid.row();
                 }
             }).row();
-            d.cont.button("Запустить автокопание", Icon.pick, () -> {
+            d.cont.button("Запустить автокопание", Icon.pick, 20f, () -> {
                 d.hide();
                 ArfAutoPilot.setMode(ArfAutoPilot.Mode.MINE);
             }).width(240f).height(44f).padTop(10f);

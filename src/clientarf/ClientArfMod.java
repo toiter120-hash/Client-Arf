@@ -125,6 +125,8 @@ public class ClientArfMod extends Mod {
         prodAnalyzer.build(Vars.ui.hudGroup);
         quickSchemHud.build(Vars.ui.hudGroup);
 
+        clientarf.features.ArfZoneRenderer.load();
+
         ArfSettings.registerVanillaSettings(() -> settingsDialog.show());
 
         keyActions = new ArfKeybinds.Actions() {

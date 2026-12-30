@@ -69,12 +69,12 @@ public class ArfActionLogDialog extends BaseDialog {
                 ArfSettings.showHistoryOverlay = v;
                 ArfSettings.saveToggles();
             }).left().growX();
-            top.button(Icon.trash, Styles.cleari, () -> {
+            top.button(Icon.trash, Styles.cleari, 16f, () -> {
                 ArfAntiGrief.clear();
                 ArfAntiGrief.snapshotWorld();
                 rebuildActionsList();
-            }).size(34f).tooltip("Очистить лог");
-            top.button(Icon.refresh, Styles.cleari, this::rebuildActionsList).size(34f).tooltip("Обновить");
+            }).size(32f).pad(1f).tooltip("Очистить лог");
+            top.button(Icon.refresh, Styles.cleari, 16f, this::rebuildActionsList).size(32f).pad(1f).tooltip("Обновить");
         }).growX().padBottom(6f).row();
 
         body.add(actionSearchField).growX().padBottom(6f).row();
@@ -117,10 +117,10 @@ public class ArfActionLogDialog extends BaseDialog {
                 row.add(badge + " [white]" + r.actor + " [lightgray]" + r.detail
                     + " (" + r.tileX + ", " + r.tileY + ") " + ArfUtils.formatTimeAgo(r.timeMs))
                     .left().growX().ellipsis(true);
-                row.button(Icon.eye, Styles.cleari, () -> {
+                row.button(Icon.eye, Styles.cleari, 16f, () -> {
                     ArfCamera.lookAtTile(r.tileX, r.tileY);
                     hide();
-                }).size(32f).tooltip("Перейти к координатам");
+                }).size(32f).pad(1f).tooltip("Перейти к координатам");
             }).growX().padBottom(3f).row();
         }
 
@@ -139,7 +139,7 @@ public class ArfActionLogDialog extends BaseDialog {
                 ArfSettings.showBaseAlerts = v;
                 ArfSettings.saveToggles();
             }).left().growX();
-            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(34f).tooltip("Обновить");
+            top.button(Icon.refresh, Styles.cleari, 16f, this::rebuild).size(32f).tooltip("Обновить");
         }).growX().padBottom(8f).row();
 
         Seq<ArfOverlays.BaseAlertEntry> alerts = ArfOverlays.getBaseAlerts();
@@ -152,7 +152,7 @@ public class ArfActionLogDialog extends BaseDialog {
                     row.add((a.destroyed ? "[scarlet]Разрушение" : "[accent]Урон")
                         + " [white]на (" + a.tileX + ", " + a.tileY + ") [lightgray]"
                         + ArfUtils.formatTimeAgo(a.lastHitMs) + " назад").left().growX();
-                    row.button(Icon.eye, Styles.cleari, () -> {
+                    row.button(Icon.eye, Styles.cleari, 16f, () -> {
                         ArfCamera.lookAtTile(a.tileX, a.tileY);
                         hide();
                     }).size(32f).tooltip("Навести камеру");
@@ -174,7 +174,7 @@ public class ArfActionLogDialog extends BaseDialog {
                 row.image(d.unitType.uiIcon).size(22f).padRight(6f);
                 row.add("[white]" + d.unitType.localizedName + " [lightgray](" + d.owner + ") на ("
                     + d.tileX + ", " + d.tileY + ") " + ArfUtils.formatTimeAgo(d.timeMs)).left().growX();
-                row.button(Icon.eye, Styles.cleari, () -> {
+                row.button(Icon.eye, Styles.cleari, 16f, () -> {
                     ArfCamera.lookAtTile(d.tileX, d.tileY);
                     hide();
                 }).size(32f).tooltip("Навести камеру");
@@ -185,17 +185,17 @@ public class ArfActionLogDialog extends BaseDialog {
     private void buildMarkersTab() {
         body.table(add -> {
             add.add(markerNameField).growX().padRight(6f);
-            add.button("На позиции", Icon.add, Styles.flatt, () -> {
+            add.button("На позиции", Icon.add, Styles.flatt, 16f, () -> {
                 if (!Vars.state.isGame() || Vars.player == null) return;
                 String name = markerNameField.getText().isBlank() ? "Метка-" + (ArfMarkers.all().size + 1) : markerNameField.getText().trim();
                 ArfMarkers.add(Vars.player.tileX(), Vars.player.tileY(), name);
                 markerNameField.setText("");
                 rebuild();
             }).height(38f).width(145f);
-            add.button(Icon.trash, Styles.cleari, () -> {
+            add.button(Icon.trash, Styles.cleari, 16f, () -> {
                 ArfMarkers.clear();
                 rebuild();
-            }).size(38f).padLeft(4f).tooltip("Удалить все метки");
+            }).size(36f).padLeft(4f).tooltip("Удалить все метки");
         }).growX().padBottom(10f).row();
 
         Seq<ArfMarkers.Marker> all = ArfMarkers.all();
@@ -209,18 +209,18 @@ public class ArfActionLogDialog extends BaseDialog {
             body.table(Styles.black5, row -> {
                 row.margin(6f);
                 row.add("[#" + m.color + "]" + m.name + " [lightgray](" + m.tileX + ", " + m.tileY + ")").left().growX();
-                row.button(Icon.eye, Styles.cleari, () -> {
+                row.button(Icon.eye, Styles.cleari, 16f, () -> {
                     ArfCamera.lookAtTile(m.tileX, m.tileY);
                     hide();
-                }).size(32f).tooltip("Навести камеру");
-                row.button(Icon.right, Styles.cleari, () -> {
+                }).size(32f).pad(1f).tooltip("Навести камеру");
+                row.button(Icon.right, Styles.cleari, 16f, () -> {
                     ArfAutoPilot.goToTile(m.tileX, m.tileY);
                     hide();
-                }).size(32f).tooltip("Полёт автопилота");
-                row.button(Icon.cancel, Styles.cleari, () -> {
+                }).size(32f).pad(1f).tooltip("Полёт автопилота");
+                row.button(Icon.cancel, Styles.cleari, 16f, () -> {
                     ArfMarkers.remove(m);
                     rebuild();
-                }).size(32f).tooltip("Удалить");
+                }).size(32f).pad(1f).tooltip("Удалить");
             }).growX().padBottom(3f).row();
         }
     }

@@ -41,10 +41,10 @@ public class ArfQuickSchemHud {
             hdr.touchable = Touchable.enabled;
             hdr.add("[#7dd3fc]≡ Быстрые схемы").left().growX().padRight(8f);
 
-            hdr.button(Icon.cancel, Styles.cleari, () -> {
+            hdr.button(Icon.cancel, Styles.cleari, 14f, () -> {
                 ArfSettings.showQuickSchems = false;
                 ArfSettings.saveToggles();
-            }).size(22f).tooltip("Скрыть панель быстрых схем (Alt+Z)");
+            }).size(24f).tooltip("Скрыть панель быстрых схем (Alt+Z)");
 
             hdr.addListener(new InputListener() {
                 float dragX, dragY;

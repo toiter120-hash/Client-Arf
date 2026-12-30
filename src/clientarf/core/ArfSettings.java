@@ -115,6 +115,7 @@ public final class ArfSettings {
     public static boolean allyUnitRanges() { return getBool("ally-unit-ranges", false); }
     public static boolean ignoreFogForTurrets() { return getBool("turrets-ignore-fog", false); }
     public static int transferRingOpacity() { return Mathf.clamp(getInt("transfer-ring-opacity", 35), 0, 100); }
+    public static int zoneOpacity() { return Mathf.clamp(getInt("zone-opacity", 25), 5, 70); }
     public static boolean drawAutopilotPath() { return getBool("draw-path", true); }
     public static boolean smoothCamera() { return getBool("smooth-camera", true); }
 

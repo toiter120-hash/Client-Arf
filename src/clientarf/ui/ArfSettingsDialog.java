@@ -63,6 +63,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Плавное перемещение камеры", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));
 
         addSlider("Прозрачность кольца передачи (%)", ArfSettings.transferRingOpacity(), 0, 100, 5, v -> ArfSettings.put("transfer-ring-opacity", v));
+        addSlider("Прозрачность зон MI2 (турели/ускорители, %)", ArfSettings.zoneOpacity(), 5, 70, 5, v -> ArfSettings.put("zone-opacity", v));
     }
 
     private void buildAutomationTab() {

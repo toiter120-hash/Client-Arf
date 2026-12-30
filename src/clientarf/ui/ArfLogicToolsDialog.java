@@ -77,7 +77,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
         body.table(top -> {
             top.add(queryField).growX().padRight(8f);
             top.add(regexBox).padRight(6f);
-            top.button(Icon.zoom, Styles.cleari, this::rebuild).size(36f).tooltip("Искать");
+            top.button(Icon.zoom, Styles.cleari, 16f, this::rebuild).size(34f).tooltip("Искать");
         }).growX().padBottom(8f).row();
 
         String q = queryField.getText();
@@ -113,10 +113,10 @@ public class ArfLogicToolsDialog extends BaseDialog {
                     info.add("[accent]" + lb.block.localizedName + " [white](" + lb.tileX() + ", " + lb.tileY() + ")").left().row();
                     info.add("[lightgray]" + snippet).left().ellipsis(true).width(380f);
                 }).left().growX();
-                row.button(Icon.eye, Styles.cleari, () -> {
+                row.button(Icon.eye, Styles.cleari, 16f, () -> {
                     ArfCamera.lookAtTile(lb.tileX(), lb.tileY());
                     hide();
-                }).size(34f).tooltip("Перейти к процессору");
+                }).size(32f).tooltip("Перейти к процессору");
             }).growX().padBottom(4f).row();
         }
 
@@ -154,10 +154,10 @@ public class ArfLogicToolsDialog extends BaseDialog {
                         icons.add("x" + ue.value).padRight(8f);
                     }
                 }).left().growX();
-                row.button(Icon.eye, Styles.cleari, () -> {
+                row.button(Icon.eye, Styles.cleari, 16f, () -> {
                     ArfCamera.lookAtTile(lb.tileX(), lb.tileY());
                     hide();
-                }).size(34f).tooltip("Перейти к процессору");
+                }).size(32f).tooltip("Перейти к процессору");
             }).growX().padBottom(4f).row();
         }
     }
@@ -168,7 +168,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
         body.table(top -> {
             top.add(found.isEmpty() ? "[lime]Все процессоры чисты." : "[scarlet]Найдено подозрительных процессоров: " + found.size).left().growX();
             if (!found.isEmpty()) {
-                top.button("Патчить все", Icon.warning, Styles.flatt, () -> {
+                top.button("Патчить все", Icon.warning, Styles.flatt, 16f, () -> {
                     int n = 0;
                     for (ArfAntiGrief.SuspiciousProc sp : found) {
                         if (ArfAntiGrief.patchProcessor(sp.build)) n++;
@@ -177,7 +177,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
                     rebuild();
                 }).height(36f).width(150f);
             }
-            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(36f).padLeft(4f).tooltip("Обновить");
+            top.button(Icon.refresh, Styles.cleari, 16f, this::rebuild).size(34f).padLeft(4f).tooltip("Обновить");
         }).growX().padBottom(8f).row();
 
         for (ArfAntiGrief.SuspiciousProc sp : found) {
@@ -185,16 +185,16 @@ public class ArfLogicToolsDialog extends BaseDialog {
                 row.margin(6f);
                 row.add((sp.confirmedAttem ? "[scarlet][ATTEM] " : "[orange][ПОДОЗР.] ") + sp.reason
                     + " [lightgray](" + sp.build.tileX() + ", " + sp.build.tileY() + ")").left().growX();
-                row.button(Icon.eye, Styles.cleari, () -> {
+                row.button(Icon.eye, Styles.cleari, 16f, () -> {
                     ArfCamera.lookAtTile(sp.build.tileX(), sp.build.tileY());
                     hide();
-                }).size(34f).tooltip("Перейти к процессору");
-                row.button(Icon.wrench, Styles.cleari, () -> {
+                }).size(32f).pad(1f).tooltip("Перейти к процессору");
+                row.button(Icon.wrench, Styles.cleari, 16f, () -> {
                     if (ArfAntiGrief.patchProcessor(sp.build)) {
                         ArfUtils.toast("[lime]Процессор пропатчен");
                         rebuild();
                     }
-                }).size(34f).tooltip("Заменить код процессора");
+                }).size(32f).pad(1f).tooltip("Заменить код процессора");
             }).growX().padBottom(4f).row();
         }
     }

@@ -26,7 +26,7 @@ public class ArfCommandDialog extends BaseDialog {
 
         cont.table(row -> {
             row.add(input).growX().padRight(6f);
-            row.button(Icon.ok, Styles.cleari, this::runInput).size(42f).tooltip("Выполнить");
+            row.button(Icon.ok, Styles.cleari, 18f, this::runInput).size(40f).tooltip("Выполнить");
         }).width(540f).padBottom(8f).row();
 
         cont.pane(list).width(540f).maxHeight(400f);

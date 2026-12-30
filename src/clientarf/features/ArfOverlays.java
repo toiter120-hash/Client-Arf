@@ -184,9 +184,12 @@ public final class ArfOverlays {
         boolean ignoreFog = ArfSettings.ignoreFogForTurrets();
         boolean showEnemyUnits = ArfSettings.enemyUnitRanges();
         boolean showAllyUnits = ArfSettings.allyUnitRanges();
-        Building hovered = Vars.world.buildWorld(Core.input.mouseWorldX(), Core.input.mouseWorldY());
 
-        // Iterate turrets across all teams
+        boolean drewEnemy = false;
+        boolean drewInv = false;
+        boolean drewAlly = false;
+
+        // Турели всех активных команд — единые зоны MI2 в контрастных цветах (отличных от ускорителей)
         for (Team team : Team.all) {
             if (!team.active()) continue;
             boolean isAlly = team == myTeam;
@@ -197,7 +200,6 @@ public final class ArfOverlays {
             for (int i = 0; i < buildings.size; i++) {
                 Building b = buildings.get(i);
                 if (!(b instanceof BaseTurret.BaseTurretBuild tb)) continue;
-                if (b == hovered) continue;
 
                 float range = tb.range();
                 if (!bounds.overlaps(b.x - range, b.y - range, range * 2f, range * 2f)) continue;
@@ -215,19 +217,26 @@ public final class ArfOverlays {
                 if (!targetAir && !targetGround) continue;
 
                 if (isAlly) {
-                    Drawf.dashCircle(b.x, b.y, range, team.color);
+                    ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_ALLY_TURRET, b.x, b.y, range, ArfZoneRenderer.COLOR_ALLY_TURRET);
+                    drewAlly = true;
                 } else {
                     boolean valid = (flying && targetAir) || (!flying && targetGround);
                     boolean validInv = (!flying && targetAir) || (flying && targetGround);
-                    boolean highlight = (valid && ArfSettings.showEnemyTurrets) || (validInv && ArfSettings.showInvertedTurrets);
-                    Drawf.dashCircle(b.x, b.y, range, highlight ? team.color : Team.derelict.color);
+                    if (valid && ArfSettings.showEnemyTurrets) {
+                        ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_ENEMY_TURRET, b.x, b.y, range, ArfZoneRenderer.COLOR_ENEMY_TURRET);
+                        drewEnemy = true;
+                    } else if (validInv && ArfSettings.showInvertedTurrets) {
+                        ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_INV_TURRET, b.x, b.y, range, ArfZoneRenderer.COLOR_INV_TURRET);
+                        drewInv = true;
+                    }
                 }
             }
         }
 
-        // Unit weapon ranges
+        // Дальность вооружённых юнитов (в тех же объединённых зонах MI2)
         if ((showEnemyUnits && (ArfSettings.showEnemyTurrets || ArfSettings.showInvertedTurrets))
             || (showAllyUnits && ArfSettings.showAllyTurrets)) {
+            final boolean[] flags = {drewEnemy, drewInv, drewAlly};
             Groups.unit.each(u -> {
                 if (u == null || u.dead() || u == playerUnit) return;
                 boolean isAlly = u.team == myTeam;
@@ -251,15 +260,32 @@ public final class ArfOverlays {
                 if (!targetAir && !targetGround) return;
 
                 if (isAlly) {
-                    Drawf.dashCircle(u.x, u.y, range, u.team.color);
+                    ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_ALLY_TURRET, u.x, u.y, range, ArfZoneRenderer.COLOR_ALLY_TURRET);
+                    flags[2] = true;
                 } else {
                     boolean valid = (flying && targetAir) || (!flying && targetGround);
                     boolean validInv = (!flying && targetAir) || (flying && targetGround);
-                    boolean highlight = (valid && ArfSettings.showEnemyTurrets) || (validInv && ArfSettings.showInvertedTurrets);
-                    Drawf.dashCircle(u.x, u.y, range, highlight ? u.team.color : Team.derelict.color);
+                    if (valid && ArfSettings.showEnemyTurrets) {
+                        ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_ENEMY_TURRET, u.x, u.y, range, ArfZoneRenderer.COLOR_ENEMY_TURRET);
+                        flags[0] = true;
+                    } else if (validInv && ArfSettings.showInvertedTurrets) {
+                        ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_INV_TURRET, u.x, u.y, range, ArfZoneRenderer.COLOR_INV_TURRET);
+                        flags[1] = true;
+                    }
                 }
             });
+            drewEnemy = flags[0];
+            drewInv = flags[1];
+            drewAlly = flags[2];
         }
+
+        float opacity = ArfSettings.zoneOpacity() / 100f;
+        float fillA = Mathf.clamp(opacity * 0.55f, 0.04f, 0.35f);
+        float borderA = Mathf.clamp(opacity * 3.0f, 0.45f, 0.95f);
+
+        if (drewEnemy) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_ENEMY_TURRET, fillA, borderA, false);
+        if (drewInv) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_INV_TURRET, fillA * 0.85f, borderA * 0.85f, false);
+        if (drewAlly) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_ALLY_TURRET, fillA * 0.8f, borderA * 0.85f, false);
     }
 
     private static void drawPlayerControlledTurretRange() {
@@ -283,21 +309,38 @@ public final class ArfOverlays {
 
     private static void drawOverdrivesAndShields(Rect bounds) {
         Seq<Building> buildings = Vars.player.team().data().buildings;
+        boolean drewOverdrive = false;
+        boolean drewShield = false;
+
         for (int i = 0; i < buildings.size; i++) {
             Building b = buildings.get(i);
             if (b instanceof OverdriveProjector.OverdriveBuild ob) {
                 OverdriveProjector op = (OverdriveProjector) ob.block;
                 float range = op.range + ob.phaseHeat * op.phaseRangeBoost;
                 if (bounds.overlaps(b.x - range, b.y - range, range * 2f, range * 2f)) {
-                    ob.drawSelect();
+                    // Как в MI2: цвет ускорителя переходит от baseColor к phaseColor и темнеет без питания
+                    Color odColor = Tmp.c1.set(op.baseColor).lerp(op.phaseColor, ob.phaseHeat);
+                    if (ob.efficiency < 0.99f) {
+                        odColor.lerp(Color.darkGray, (1f - ob.efficiency) * 0.65f);
+                    }
+                    ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_OVERDRIVE, b.x, b.y, range, odColor);
+                    drewOverdrive = true;
                 }
             } else if (b instanceof ForceProjector.ForceBuild fb) {
                 float range = fb.realRadius();
                 if (range > 0f && bounds.overlaps(b.x - range, b.y - range, range * 2f, range * 2f)) {
-                    Drawf.dashCircle(b.x, b.y, range, Pal.accent);
+                    ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_FORCE_SHIELD, b.x, b.y, range, ArfZoneRenderer.COLOR_FORCE_SHIELD);
+                    drewShield = true;
                 }
             }
         }
+
+        float opacity = ArfSettings.zoneOpacity() / 100f;
+        float fillA = Mathf.clamp(opacity * 0.65f, 0.06f, 0.35f);
+        float borderA = Mathf.clamp(opacity * 3.2f, 0.5f, 0.95f);
+
+        if (drewOverdrive) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_OVERDRIVE, fillA, borderA, true);
+        if (drewShield) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_FORCE_SHIELD, fillA * 0.7f, borderA * 0.8f, false);
     }
 
     private static void drawMassDrivers(Rect bounds) {
