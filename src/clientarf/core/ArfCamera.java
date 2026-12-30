@@ -24,6 +24,9 @@ import java.util.regex.Pattern;
  *   при зажатом Shift камера ускоряется, а юнит летит к камере;
  * - Во время работы скриптов автопилота (Ассист, Автостройка, Копание, Противодействие и т.д.):
  *   зажатый Shift + WASD двигает камеру, а юнит не дёргается от клавиш игрока.
+ *
+ * Финальная позиция камеры фиксируется в Trigger.preDraw (после DesktopInput.update() и до Core.camera.update()),
+ * благодаря чему ванильное притягивание камеры к юниту никогда не вызывает тряску.
  */
 public final class ArfCamera {
     private static final Pattern COORD_PATTERN = Pattern.compile("\\(?\\s*(\\d{1,4})\\s*[,; ]\\s*(\\d{1,4})\\s*\\)?");
@@ -31,6 +34,7 @@ public final class ArfCamera {
     private static @Nullable Position targetPos = null;
     private static boolean followCursor = false;
     private static final Vec2 staticTarget = new Vec2();
+    private static final Vec2 spectatePos = new Vec2();
     private static final Vec2 tmp = new Vec2();
 
     // Свободная камера (отвязанная от юнита)
@@ -40,6 +44,11 @@ public final class ArfCamera {
     // Свободный осмотр камеры с Shift во время активного автопилота
     private static boolean autopilotPanning = false;
     private static final Vec2 autopilotCamPos = new Vec2();
+
+    // Запомненная позиция юнита в режиме свободной камеры (чтобы DesktopInput.updateMovement не сдвигал его ни на пиксель)
+    private static boolean lockUnitPos = false;
+    private static float lockedUnitX = 0f;
+    private static float lockedUnitY = 0f;
 
     /** Last coordinates seen in chat or set by find/commands (in tile coords). */
     public static final Vec2 lastTileCoords = new Vec2(-1f, -1f);
@@ -51,6 +60,7 @@ public final class ArfCamera {
         followCursor = false;
         freeCamera = false;
         autopilotPanning = false;
+        lockUnitPos = false;
         if (Vars.control != null && Vars.control.input instanceof DesktopInput di) {
             di.panning = false;
         }
@@ -66,6 +76,7 @@ public final class ArfCamera {
 
     public static void setFreeCamera(boolean enabled) {
         freeCamera = enabled;
+        lockUnitPos = false;
         if (enabled) {
             targetPos = null;
             autopilotPanning = false;
@@ -73,6 +84,11 @@ public final class ArfCamera {
             if (Vars.control != null && Vars.control.input instanceof DesktopInput di) {
                 di.panning = true;
                 di.movement.setZero();
+            }
+            if (Vars.player != null && !Vars.player.dead() && Vars.player.unit() != null) {
+                lockedUnitX = Vars.player.unit().x;
+                lockedUnitY = Vars.player.unit().y;
+                lockUnitPos = true;
             }
             ArfUtils.toast("[#7dd3fc]Свободная камера: [lime]ВКЛ[] [lightgray](WASD — камера, Shift — быстрее + полёт юнита)");
         } else {
@@ -112,6 +128,7 @@ public final class ArfCamera {
         if (Vars.control != null && Vars.control.input instanceof DesktopInput di) {
             di.panning = true;
         }
+        spectatePos.set(Core.camera.position);
         targetPos = pos;
         followCursor = cursor;
     }
@@ -122,8 +139,8 @@ public final class ArfCamera {
     }
 
     /**
-     * Вызывается ДО ArfAutoPilot.update(), чтобы перехватить ручное движение WASD от DesktopInput
-     * в режиме свободной камеры или во время работы скриптов автопилота (чтобы юнит не дёргался!).
+     * Вызывается в Trigger.update (ДО ArfAutoPilot.update() и Groups.unit.update()).
+     * Вычисляет новую позицию камеры и управляет юнитом без рывков от ручного WASD.
      */
     public static void update() {
         if (!Vars.state.isGame()) return;
@@ -134,6 +151,15 @@ public final class ArfCamera {
         float my = typing ? 0f : Core.input.axis(Binding.moveY);
         boolean hasWasd = Math.abs(mx) > 0.01f || Math.abs(my) > 0.01f;
 
+        // Нормализуем вектор движения, чтобы диагональ не была быстрее в 1.41x
+        float dirX = 0f, dirY = 0f;
+        if (hasWasd) {
+            tmp.set(mx, my).nor();
+            dirX = tmp.x;
+            dirY = tmp.y;
+        }
+
+        float dt = Math.min(Time.delta, 3f);
         DesktopInput di = (Vars.control != null && Vars.control.input instanceof DesktopInput d) ? d : null;
         Unit unit = (Vars.player != null && !Vars.player.dead()) ? Vars.player.unit() : null;
         boolean autopilotOn = ArfAutoPilot.isActive();
@@ -152,20 +178,19 @@ public final class ArfCamera {
             if (targetPos == null) {
                 if (hasWasd) {
                     float zoomScale = Math.max(0.5f, Core.camera.width / Math.max(1f, Core.graphics.getWidth()));
-                    float speed = (shift ? 15f : 6f) * zoomScale;
-                    freeCamPos.add(mx * speed * Time.delta, my * speed * Time.delta);
+                    float speed = (shift ? 15f : 6.5f) * zoomScale;
+                    freeCamPos.add(dirX * speed * dt, dirY * speed * dt);
                     clampToWorld(freeCamPos);
                 }
-                Core.camera.position.set(freeCamPos);
             } else {
                 updateSpectateStep();
-                freeCamPos.set(Core.camera.position);
+                freeCamPos.set(spectatePos);
             }
 
             // Поведение юнита в свободной камере (если не активен автопилот)
             if (!autopilotOn && unit != null && !(unit instanceof BlockUnitUnit)) {
                 if (shift) {
-                    // При зажатом Shift юнит летит к текущей позиции камеры
+                    lockUnitPos = false;
                     float dst = unit.dst(freeCamPos.x, freeCamPos.y);
                     if (dst > 10f) {
                         Vec2 dir = tmp.set(freeCamPos.x - unit.x, freeCamPos.y - unit.y).nor();
@@ -175,21 +200,26 @@ public final class ArfCamera {
                         unit.vel.setZero();
                     }
                 } else {
-                    // Без Shift юнит спокойно остаётся на месте
                     unit.vel.setZero();
+                    if (!lockUnitPos) {
+                        lockedUnitX = unit.x;
+                        lockedUnitY = unit.y;
+                        lockUnitPos = true;
+                    }
                 }
             }
             return;
         }
 
+        lockUnitPos = false;
+
         // 2. Во время работы любого скрипта автопилота (Ассист / Автостройка / Копание / Противодействие):
-        //    гасим ручной ввод WASD в юнита (чтобы не дёргался), а при зажатом Shift свободно двигаем камеру!
+        //    гасим ручной ввод WASD в юнита, а при зажатом Shift свободно двигаем камеру без тряски!
         if (autopilotOn) {
             if (di != null) {
                 di.movement.setZero();
             }
             if (unit != null && !(unit instanceof BlockUnitUnit) && hasWasd) {
-                // Обнуляем возможный ручной импульс от DesktopInput до того, как ArfAutoPilot задаст свой вектор
                 unit.vel.setZero();
             }
 
@@ -203,16 +233,13 @@ public final class ArfCamera {
                 if (hasWasd) {
                     float zoomScale = Math.max(0.5f, Core.camera.width / Math.max(1f, Core.graphics.getWidth()));
                     float speed = 13f * zoomScale;
-                    autopilotCamPos.add(mx * speed * Time.delta, my * speed * Time.delta);
+                    autopilotCamPos.add(dirX * speed * dt, dirY * speed * dt);
                     clampToWorld(autopilotCamPos);
                 }
-                Core.camera.position.set(autopilotCamPos);
                 return;
             } else if (autopilotPanning) {
-                // Держим камеру там, куда её отвёл игрок (пока не нажмёт Alt+C или не выключит автопилот)
                 if (di != null) di.panning = true;
                 if (targetPos == null) {
-                    Core.camera.position.set(autopilotCamPos);
                     return;
                 }
             }
@@ -226,7 +253,8 @@ public final class ArfCamera {
         // 3. Обычный перелёт камеры к координатам / объекту
         if (targetPos != null) {
             if (targetPos == staticTarget) {
-                if (Core.camera.position.within(staticTarget, 4f)) {
+                if (spectatePos.within(staticTarget, 4f)) {
+                    spectatePos.set(staticTarget);
                     targetPos = null;
                     return;
                 }
@@ -236,6 +264,49 @@ public final class ArfCamera {
                 }
             }
             updateSpectateStep();
+        }
+    }
+
+    /**
+     * Вызывается в Trigger.preDraw — СРАЗУ ПОСЛЕ Control.update() / DesktopInput.update()
+     * и ПРЯМО ПЕРЕД Core.camera.update() в Renderer.draw().
+     * Полностью устраняет тряску камеры, которую вызывает DesktopInput при нажатых WASD.
+     */
+    public static void onPreDraw() {
+        if (!Vars.state.isGame()) return;
+
+        DesktopInput di = (Vars.control != null && Vars.control.input instanceof DesktopInput d) ? d : null;
+        Unit unit = (Vars.player != null && !Vars.player.dead()) ? Vars.player.unit() : null;
+        boolean typing = ArfUtils.isTyping();
+        boolean shift = !typing && Core.input.shift();
+
+        if (freeCamera) {
+            if (di != null) {
+                di.panning = true;
+                di.movement.setZero();
+            }
+            Core.camera.position.set(freeCamPos);
+            // Гасим импульс, который DesktopInput.updateMovement() мог дать юниту в этом кадре
+            if (!ArfAutoPilot.isActive() && !shift && unit != null && !(unit instanceof BlockUnitUnit)) {
+                unit.vel.setZero();
+            }
+            return;
+        }
+
+        if (ArfAutoPilot.isActive() && autopilotPanning && targetPos == null) {
+            if (di != null) {
+                di.panning = true;
+                di.movement.setZero();
+            }
+            Core.camera.position.set(autopilotCamPos);
+            return;
+        }
+
+        if (targetPos != null) {
+            if (di != null) {
+                di.panning = true;
+            }
+            Core.camera.position.set(spectatePos);
         }
     }
 
@@ -253,7 +324,7 @@ public final class ArfCamera {
         }
 
         float alpha = ArfSettings.smoothCamera() ? 0.14f : 1f;
-        Core.camera.position.lerpDelta(tmp, alpha);
+        spectatePos.lerpDelta(tmp, alpha);
     }
 
     /** Scans a chat message for tile coordinates like (123, 45) and stores them. */
