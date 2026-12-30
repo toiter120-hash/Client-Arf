@@ -258,6 +258,7 @@ public final class ArfCamera {
             if (targetPos == staticTarget) {
                 if (spectatePos.within(staticTarget, 4f)) {
                     spectatePos.set(staticTarget);
+                    Core.camera.position.set(staticTarget);
                     targetPos = null;
                     return;
                 }
