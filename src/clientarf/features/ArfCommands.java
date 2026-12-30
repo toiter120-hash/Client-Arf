@@ -22,8 +22,8 @@ import mindustry.world.Block;
 import mindustry.world.Tile;
 
 /**
- * Client-side command handler inspired by Foo's Client Commands.kt.
- * Executable via the Client-Arf Command Prompt (Ctrl+K) or panel button.
+ * Клиентские команды Client-Arf (по мотивам Foo's Client / FD).
+ * Доступны через командную строку (Ctrl+K) или кнопку в HUD-панели.
  */
 public final class ArfCommands {
     @FunctionalInterface
@@ -59,25 +59,25 @@ public final class ArfCommands {
         if (initialized) return;
         initialized = true;
 
-        register("help", "[cmd]", "List Client-Arf commands or inspect one", args -> {
+        register("help", "[команда]", "Показать список команд Client-Arf или справку по команде", args -> {
             String p = ArfSettings.commandPrefix();
             if (args.length > 0) {
                 CommandDef def = commands.get(args[0].toLowerCase());
                 if (def != null) {
-                    ArfUtils.chat("[accent]" + p + def.name + " [white]" + def.params + " [lightgray]- " + def.description);
+                    ArfUtils.chat("[accent]" + p + def.name + " [white]" + def.params + " [lightgray]— " + def.description);
                     return;
                 }
             }
-            StringBuilder sb = new StringBuilder("[accent]Client-Arf Commands:[]\n");
+            StringBuilder sb = new StringBuilder("[accent]Команды Client-Arf:[]\n");
             for (CommandDef c : commands.values()) {
                 sb.append("[orange]").append(p).append(c.name);
                 if (!c.params.isEmpty()) sb.append(" [white]").append(c.params);
-                sb.append(" [lightgray]- ").append(c.description).append("\n");
+                sb.append(" [lightgray]— ").append(c.description).append("\n");
             }
             ArfUtils.chat(sb.toString().trim());
         });
 
-        register("go", "[x] [y]", "Autopilot to tile coordinates (or last chat coords)", args -> {
+        register("go", "[x] [y]", "Полёт автопилота к координатам (или последним из чата)", args -> {
             float tx, ty;
             if (args.length >= 2 && Strings.canParseFloat(args[0]) && Strings.canParseFloat(args[1])) {
                 tx = Strings.parseFloat(args[0]);
@@ -86,69 +86,69 @@ public final class ArfCommands {
                 tx = ArfCamera.lastTileCoords.x;
                 ty = ArfCamera.lastTileCoords.y;
             } else {
-                ArfUtils.chat("[scarlet]Usage: go <x> <y>");
+                ArfUtils.chat("[scarlet]Использование: go <x> <y>");
                 return;
             }
             ArfAutoPilot.goToTile(tx, ty);
         });
 
-        register("lookat", "[x] [y]", "Pan camera to tile coordinates (or last chat coords)", args -> {
+        register("lookat", "[x] [y]", "Навести камеру на координаты (или последние из чата)", args -> {
             if (args.length >= 2 && Strings.canParseFloat(args[0]) && Strings.canParseFloat(args[1])) {
                 ArfCamera.lookAtTile(Strings.parseFloat(args[0]), Strings.parseFloat(args[1]));
             } else if (ArfCamera.lastTileCoords.x >= 0) {
                 ArfCamera.lookAtTile(ArfCamera.lastTileCoords.x, ArfCamera.lastTileCoords.y);
             } else {
-                ArfUtils.chat("[scarlet]No coordinates provided or recorded yet.");
+                ArfUtils.chat("[scarlet]Координаты не указаны и не найдены в чате.");
             }
         });
 
-        register("here", "[msg...]", "Send your current coordinates in game chat", args -> {
+        register("here", "[сообщение...]", "Отправить свои координаты в игровой чат", args -> {
             String msg = args.length > 0 ? String.join(" ", args) + " " : "";
             Call.sendChatMessage(msg + "(" + Vars.player.tileX() + ", " + Vars.player.tileY() + ")");
         });
 
-        register("cursor", "[msg...]", "Send your cursor coordinates in game chat", args -> {
+        register("cursor", "[сообщение...]", "Отправить координаты курсора в игровой чат", args -> {
             String msg = args.length > 0 ? String.join(" ", args) + " " : "";
             int cx = Mathf.round(Core.input.mouseWorldX() / Vars.tilesize);
             int cy = Mathf.round(Core.input.mouseWorldY() / Vars.tilesize);
             Call.sendChatMessage(msg + "(" + cx + ", " + cy + ")");
         });
 
-        register("shrug", "[msg...]", "Send ¯\\_(ツ)_/¯ in game chat", args -> {
+        register("shrug", "[сообщение...]", "Отправить ¯\\_(ツ)_/¯ в чат", args -> {
             String msg = args.length > 0 ? " " + String.join(" ", args) : "";
             Call.sendChatMessage("¯\\_(ツ)_/¯" + msg);
         });
 
-        register("unit", "<type>", "Control closest free unit of given type", args -> {
-            if (args.length == 0) { ArfUtils.chat("[scarlet]Usage: unit <type>"); return; }
+        register("unit", "<тип>", "Пересесть в ближайшего свободного юнита", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: unit <тип>"); return; }
             UnitType type = ArfUtils.findUnit(args[0]);
-            if (type == null) { ArfUtils.chat("[scarlet]Unit type not found."); return; }
+            if (type == null) { ArfUtils.chat("[scarlet]Тип юнита не найден."); return; }
             Unit u = ArfAutoPilot.findFreeUnit(type, Vars.player.x, Vars.player.y);
             if (u == null) {
-                ArfUtils.chat("[scarlet]No free " + type.localizedName + " found.");
+                ArfUtils.chat("[scarlet]Свободных юнитов типа " + type.localizedName + " нет.");
             } else if (ArfUtils.consumeAction()) {
                 Call.unitControl(Vars.player, u);
-                ArfUtils.chat("[lime]Controlled " + type.localizedName + " at (" + u.tileX() + ", " + u.tileY() + ")");
+                ArfUtils.chat("[lime]Выбран юнит " + type.localizedName + " на (" + u.tileX() + ", " + u.tileY() + ")");
             }
         });
 
-        register("uc", "<type>", "Control free unit closest to cursor", args -> {
-            if (args.length == 0) { ArfUtils.chat("[scarlet]Usage: uc <type>"); return; }
+        register("uc", "<тип>", "Пересесть в свободного юнита ближе к курсору", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: uc <тип>"); return; }
             UnitType type = ArfUtils.findUnit(args[0]);
-            if (type == null) { ArfUtils.chat("[scarlet]Unit type not found."); return; }
+            if (type == null) { ArfUtils.chat("[scarlet]Тип юнита не найден."); return; }
             Unit u = ArfAutoPilot.findFreeUnit(type, Core.input.mouseWorldX(), Core.input.mouseWorldY());
             if (u == null) {
-                ArfUtils.chat("[scarlet]No free " + type.localizedName + " found.");
+                ArfUtils.chat("[scarlet]Свободных юнитов типа " + type.localizedName + " нет.");
             } else if (ArfUtils.consumeAction()) {
                 Call.unitControl(Vars.player, u);
-                ArfUtils.chat("[lime]Controlled " + type.localizedName + " near cursor.");
+                ArfUtils.chat("[lime]Выбран юнит " + type.localizedName + " рядом с курсором.");
             }
         });
 
-        register("count", "<type>", "Count team units (free/players/logic/flagged)", args -> {
-            if (args.length == 0) { ArfUtils.chat("[scarlet]Usage: count <type>"); return; }
+        register("count", "<тип>", "Подсчёт юнитов команды (свободные/игроки/логика/флаг)", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: count <тип>"); return; }
             UnitType type = ArfUtils.findUnit(args[0]);
-            if (type == null) { ArfUtils.chat("[scarlet]Unit type not found."); return; }
+            if (type == null) { ArfUtils.chat("[scarlet]Тип юнита не найден."); return; }
             Seq<Unit> list = Vars.player.team().data().unitCache(type);
             int total = 0, players = 0, logic = 0, free = 0, flagged = 0;
             if (list != null) {
@@ -162,13 +162,13 @@ public final class ArfCommands {
             }
             int cap = Units.getCap(Vars.player.team());
             ArfUtils.chat("[accent]" + type.localizedName + "[white]: " + total + "/" + cap
-                + " | free=" + free + " players=" + players + " logic=" + logic + " flagged=" + flagged);
+                + " | своб.=" + free + " игроки=" + players + " логика=" + logic + " с флагом=" + flagged);
         });
 
-        register("find", "<block>", "Find nearest block or ore and pan to it", args -> {
-            if (args.length == 0) { ArfUtils.chat("[scarlet]Usage: find <block>"); return; }
+        register("find", "<блок>", "Найти ближайший блок или руду и навести камеру", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: find <блок>"); return; }
             Block block = ArfUtils.findBlock(String.join(" ", args));
-            if (block == null) { ArfUtils.chat("[scarlet]Block not found."); return; }
+            if (block == null) { ArfUtils.chat("[scarlet]Блок не найден."); return; }
             Tile closest = null;
             float bestDst = Float.MAX_VALUE;
             int count = 0;
@@ -183,25 +183,25 @@ public final class ArfCommands {
                 }
             }
             if (closest == null) {
-                ArfUtils.chat("[scarlet]No " + block.localizedName + " found on map.");
+                ArfUtils.chat("[scarlet]Блок " + block.localizedName + " на карте не найден.");
             } else {
                 ArfCamera.lookAtTile(closest.x, closest.y);
-                ArfUtils.chat("[lime]Found " + count + "x [accent]" + block.localizedName
-                    + "[] — nearest at (" + closest.x + ", " + closest.y + ")");
+                ArfUtils.chat("[lime]Найдено " + count + " шт. [accent]" + block.localizedName
+                    + "[] — ближайший на (" + closest.x + ", " + closest.y + ")");
             }
         });
 
-        register("marker", "<name> [x] [y]", "Place a named map marker", args -> {
-            if (args.length == 0) { ArfUtils.chat("[scarlet]Usage: marker <name> [x] [y]"); return; }
+        register("marker", "<имя> [x] [y]", "Поставить именованную метку на карте", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: marker <имя> [x] [y]"); return; }
             int x = args.length >= 3 && Strings.canParseInt(args[1]) ? Strings.parseInt(args[1]) : Vars.player.tileX();
             int y = args.length >= 3 && Strings.canParseInt(args[2]) ? Strings.parseInt(args[2]) : Vars.player.tileY();
             ArfMarkers.add(x, y, args[0]);
-            ArfUtils.chat("[lime]Added marker [accent]" + args[0] + "[] at (" + x + ", " + y + ")");
+            ArfUtils.chat("[lime]Добавлена метка [accent]" + args[0] + "[] на (" + x + ", " + y + ")");
         });
 
-        register("builder", "", "Start Auto-Build autopilot", args -> ArfAutoPilot.setMode(ArfAutoPilot.Mode.BUILD));
+        register("builder", "", "Включить автопилот стройки", args -> ArfAutoPilot.setMode(ArfAutoPilot.Mode.BUILD));
 
-        register("miner", "[items...]", "Start Auto-Mine (optionally setting ore filter)", args -> {
+        register("miner", "[руды...]", "Включить автопилот копания (опционально фильтр руд)", args -> {
             if (args.length > 0) {
                 ArfAutoPilot.getMineFilter().clear();
                 for (String a : args) {
@@ -212,11 +212,11 @@ public final class ArfCommands {
             ArfAutoPilot.setMode(ArfAutoPilot.Mode.MINE);
         });
 
-        register("buildmine", "", "Start hybrid Build + Mine autopilot", args -> ArfAutoPilot.setMode(ArfAutoPilot.Mode.BUILD_MINE));
-        register("repair", "", "Start Auto-Repair autopilot", args -> ArfAutoPilot.setMode(ArfAutoPilot.Mode.REPAIR));
+        register("buildmine", "", "Режим Стройка + Копание", args -> ArfAutoPilot.setMode(ArfAutoPilot.Mode.BUILD_MINE));
+        register("repair", "", "Включить автопилот ремонта", args -> ArfAutoPilot.setMode(ArfAutoPilot.Mode.REPAIR));
 
-        register("assist", "<player>", "Assist a teammate's building", args -> {
-            if (args.length == 0) { ArfUtils.chat("[scarlet]Usage: assist <player>"); return; }
+        register("assist", "<игрок>", "Помогать указанному игроку в стройке", args -> {
+            if (args.length == 0) { ArfUtils.chat("[scarlet]Использование: assist <игрок>"); return; }
             String q = String.join(" ", args);
             Player best = null;
             float bestScore = Float.MAX_VALUE;
@@ -229,35 +229,35 @@ public final class ArfCommands {
                 }
             }
             if (best == null) {
-                ArfUtils.chat("[scarlet]Player not found.");
+                ArfUtils.chat("[scarlet]Игрок не найден.");
             } else {
                 ArfAutoPilot.assistPlayer(best);
             }
         });
 
-        register("stop", "", "Stop autopilot and camera spectating", args -> {
+        register("stop", "", "Остановить автопилот и сбросить камеру", args -> {
             ArfAutoPilot.stop();
             ArfCamera.reset();
         });
 
-        register("fixpower", "", "Connect disconnected allied power grids", args -> ArfPowerFixer.fixPower(true));
+        register("fixpower", "", "Соединить разорванные союзные энергосети", args -> ArfPowerFixer.fixPower(true));
 
-        register("scanprocs", "[patch]", "Scan allied processors for attem/grief logic", args -> {
+        register("scanprocs", "[patch]", "Проверить процессоры на вредоносный код (Анти-Attem)", args -> {
             Seq<ArfAntiGrief.SuspiciousProc> found = ArfAntiGrief.scanProcessors();
             if (found.isEmpty()) {
-                ArfUtils.chat("[lime]No suspicious processors detected.");
+                ArfUtils.chat("[lime]Подозрительных процессоров не обнаружено.");
                 return;
             }
-            boolean doPatch = args.length > 0 && args[0].equalsIgnoreCase("patch");
+            boolean doPatch = args.length > 0 && (args[0].equalsIgnoreCase("patch") || args[0].equalsIgnoreCase("патч"));
             int patched = 0;
             for (ArfAntiGrief.SuspiciousProc sp : found) {
                 ArfUtils.chat("[scarlet]! (" + sp.build.tileX() + ", " + sp.build.tileY() + ") [white]" + sp.reason);
                 if (doPatch && ArfAntiGrief.patchProcessor(sp.build)) patched++;
             }
-            if (doPatch) ArfUtils.chat("[lime]Patched " + patched + "/" + found.size + " processor(s).");
+            if (doPatch) ArfUtils.chat("[lime]Пропатчено процессоров: " + patched + "/" + found.size);
         });
 
-        register("clearghosts", "", "Remove team block ghosts inside enemy turret range", args -> {
+        register("clearghosts", "", "Удалить призраки построек команды в зоне вражеских турелей", args -> {
             if (Vars.player == null) return;
             var plans = Vars.player.team().data().plans;
             int removed = 0;
@@ -268,20 +268,20 @@ public final class ArfCommands {
                     removed++;
                 }
             }
-            ArfUtils.chat("[lime]Cleared " + removed + " unsafe ghost plan(s).");
+            ArfUtils.chat("[lime]Удалено опасных призраков построек: " + removed);
         });
 
-        register("mapinfo", "[team]", "Print map name, size, rules, and team stats", args -> {
+        register("mapinfo", "[команда]", "Показать краткую сводку по карте и правилам", args -> {
             Team t = args.length > 0 ? ArfUtils.findTeam(args[0]) : Vars.player.team();
             ArfUtils.chat("[accent]" + Vars.state.map.name() + " [lightgray](" + Vars.world.width() + "x" + Vars.world.height() + ")"
-                + " | Wave " + Vars.state.wave
-                + " | Team " + t.name + ": " + t.data().buildings.size + " builds, " + t.data().units.size + " units"
-                + " | BuildSpeed=" + Strings.fixed(Vars.state.rules.buildSpeedMultiplier, 2) + "x"
-                + " | UnitDmg=" + Strings.fixed(Vars.state.rules.unitDamageMultiplier, 2) + "x");
+                + " | Волна " + Vars.state.wave
+                + " | Команда " + t.name + ": построек " + t.data().buildings.size + ", юнитов " + t.data().units.size
+                + " | Скор. стройки=" + Strings.fixed(Vars.state.rules.buildSpeedMultiplier, 2) + "x"
+                + " | Урон юнитов=" + Strings.fixed(Vars.state.rules.unitDamageMultiplier, 2) + "x");
         });
 
-        register("tr", "<lang> <text...>", "Translate text via Google Translate", args -> {
-            if (args.length < 2) { ArfUtils.chat("[scarlet]Usage: tr <lang> <text>"); return; }
+        register("tr", "<язык> <текст...>", "Перевести текст через Google Translate", args -> {
+            if (args.length < 2) { ArfUtils.chat("[scarlet]Использование: tr <язык> <текст>"); return; }
             String lang = args[0];
             StringBuilder text = new StringBuilder();
             for (int i = 1; i < args.length; i++) {
@@ -289,17 +289,17 @@ public final class ArfCommands {
                 text.append(args[i]);
             }
             ArfChatTranslator.translate(text.toString(), lang, res ->
-                Core.app.post(() -> ArfUtils.chat("[#93c5fd][TR→" + lang + "][white] " + res)));
+                Core.app.post(() -> ArfUtils.chat("[#93c5fd][Перевод→" + lang + "][white] " + res)));
         });
 
-        register("js", "<code...>", "Evaluate local JavaScript snippet", args -> {
+        register("js", "<код...>", "Выполнить локальный JavaScript-код", args -> {
             if (args.length == 0) return;
             String code = String.join(" ", args);
             try {
                 String out = Vars.mods.getScripts().runConsole(code);
                 ArfUtils.chat("[accent]> " + out);
             } catch (Throwable t) {
-                ArfUtils.chat("[scarlet]JS error: " + t.getMessage());
+                ArfUtils.chat("[scarlet]Ошибка JS: " + t.getMessage());
             }
         });
     }
@@ -308,7 +308,7 @@ public final class ArfCommands {
         commands.put(name, new CommandDef(name, params, description, handler));
     }
 
-    /** Executes a command line (with or without leading prefix). Returns true if handled. */
+    /** Выполняет строку команды (с префиксом или без). Возвращает true, если команда распознана. */
     public static boolean execute(String rawInput) {
         init();
         if (rawInput == null) return false;
@@ -325,7 +325,7 @@ public final class ArfCommands {
         String cmd = parts[0].toLowerCase();
         CommandDef def = commands.get(cmd);
         if (def == null) {
-            ArfUtils.chat("[scarlet]Unknown command: " + cmd + ". Type [accent]" + prefix + "help");
+            ArfUtils.chat("[scarlet]Неизвестная команда: " + cmd + ". Введите [accent]" + prefix + "help");
             return false;
         }
 
@@ -334,7 +334,7 @@ public final class ArfCommands {
         try {
             def.handler.run(args);
         } catch (Throwable t) {
-            ArfUtils.chat("[scarlet]Command failed: " + t.getMessage());
+            ArfUtils.chat("[scarlet]Ошибка выполнения команды: " + t.getMessage());
         }
         return true;
     }

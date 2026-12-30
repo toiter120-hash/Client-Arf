@@ -18,19 +18,19 @@ import mindustry.world.Tile;
 import mindustry.world.blocks.environment.OreBlock;
 
 /**
- * Fast fuzzy block & ore finder dialog inspired by Foo's Client FindDialog.
+ * Быстрый нечёткий поиск блоков и руд на карте.
  */
 public class ArfFindDialog extends BaseDialog {
     private final TextField input = new TextField();
-    private final CheckBox allyOnly = new CheckBox(Core.bundle.get("arf.find.allyonly", "Ally team only"));
+    private final CheckBox allyOnly = new CheckBox(Core.bundle.get("arf.find.allyonly", "Только союзные"));
     private final Table resultsTable = new Table();
     private Seq<Block> matches = new Seq<>();
 
     public ArfFindDialog() {
-        super(Core.bundle.get("arf.find.title", "Find Block / Ore"));
+        super(Core.bundle.get("arf.find.title", "Поиск блока / руды"));
         addCloseButton();
 
-        input.setMessageText(Core.bundle.get("arf.find.hint", "Type block or ore name..."));
+        input.setMessageText(Core.bundle.get("arf.find.hint", "Введите название блока или руды..."));
         input.changed(this::refreshMatches);
 
         cont.add(allyOnly).left().padBottom(6f).row();
@@ -59,8 +59,8 @@ public class ArfFindDialog extends BaseDialog {
                 row.margin(4f);
                 row.image(block.uiIcon).size(28f).padRight(8f);
                 row.add(block.localizedName).left().growX();
-                row.button(Icon.eye, Styles.cleari, () -> locateBlock(block, false)).size(34f).tooltip("Pan camera");
-                row.button(Icon.right, Styles.cleari, () -> locateBlock(block, true)).size(34f).tooltip("Autopilot GoTo");
+                row.button(Icon.eye, Styles.cleari, () -> locateBlock(block, false)).size(34f).tooltip("Навести камеру");
+                row.button(Icon.right, Styles.cleari, () -> locateBlock(block, true)).size(34f).tooltip("Полёт автопилота");
             }).growX().padBottom(3f).row();
         }
     }
@@ -79,7 +79,7 @@ public class ArfFindDialog extends BaseDialog {
         }
 
         if (found.isEmpty()) {
-            ArfUtils.chat("[scarlet]No [accent]" + block.localizedName + "[scarlet] found.");
+            ArfUtils.chat("[scarlet]Блок [accent]" + block.localizedName + "[scarlet] не найден.");
             return;
         }
 
@@ -91,8 +91,8 @@ public class ArfFindDialog extends BaseDialog {
         } else {
             ArfCamera.lookAtTile(closest.x, closest.y);
         }
-        ArfUtils.chat("[lime]Found " + found.size + "x [accent]" + block.localizedName
-            + "[] — closest at (" + closest.x + ", " + closest.y + ")");
+        ArfUtils.chat("[lime]Найдено " + found.size + " шт. [accent]" + block.localizedName
+            + "[] — ближайший на (" + closest.x + ", " + closest.y + ")");
         hide();
     }
 }

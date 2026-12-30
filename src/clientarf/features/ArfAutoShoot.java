@@ -132,20 +132,20 @@ public final class ArfAutoShoot {
         Unit clickedUnit = Units.closestEnemy(Vars.player.team(), wx, wy, 24f, u -> u.targetable(Vars.player.team()));
         if (clickedUnit != null) {
             manualTarget = clickedUnit;
-            ArfUtils.toast("[accent]Target locked: " + clickedUnit.type.localizedName);
+            ArfUtils.toast("[accent]Цель захвачена: " + clickedUnit.type.localizedName);
             return;
         }
 
         Building clickedBuild = Vars.world.buildWorld(wx, wy);
         if (clickedBuild != null && (clickedBuild.team != Vars.player.team() || (unit.type.canHeal && clickedBuild.damaged()))) {
             manualTarget = clickedBuild;
-            ArfUtils.toast("[accent]Target locked: " + clickedBuild.block.localizedName);
+            ArfUtils.toast("[accent]Цель захвачена: " + clickedBuild.block.localizedName);
             return;
         }
 
         if (manualTarget != null) {
             manualTarget = null;
-            ArfUtils.toast("[lightgray]Manual target cleared");
+            ArfUtils.toast("[lightgray]Ручная цель сброшена");
         }
     }
 

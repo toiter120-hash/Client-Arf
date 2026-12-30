@@ -11,25 +11,25 @@ import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
 
 /**
- * Quick Client-Arf Command Prompt (Ctrl+K) with live command filtering & autocomplete.
+ * Быстрая командная строка Client-Arf (Ctrl+K) с живой фильтрацией и автозаполнением команд.
  */
 public class ArfCommandDialog extends BaseDialog {
     private final TextField input = new TextField();
     private final Table list = new Table();
 
     public ArfCommandDialog() {
-        super(Core.bundle.get("arf.cmd.title", "Client-Arf Command Bar"));
+        super(Core.bundle.get("arf.cmd.title", "Командная строка Client-Arf"));
         addCloseButton();
 
-        input.setMessageText("Type command (e.g. !go 100 100, !unit poly, !fixpower, !help)...");
+        input.setMessageText("Введите команду (например: !go 100 100, !unit poly, !fixpower, !help)...");
         input.changed(this::rebuildList);
 
         cont.table(row -> {
             row.add(input).growX().padRight(6f);
-            row.button(Icon.ok, Styles.cleari, this::runInput).size(42f);
-        }).width(520f).padBottom(8f).row();
+            row.button(Icon.ok, Styles.cleari, this::runInput).size(42f).tooltip("Выполнить");
+        }).width(540f).padBottom(8f).row();
 
-        cont.pane(list).width(520f).maxHeight(400f);
+        cont.pane(list).width(540f).maxHeight(400f);
 
         keyDown(KeyCode.enter, this::runInput);
 
@@ -60,7 +60,7 @@ public class ArfCommandDialog extends BaseDialog {
             }
             list.button(b -> {
                 b.left();
-                b.add("[accent]" + prefix + def.name + " [white]" + def.params).left().width(190f);
+                b.add("[accent]" + prefix + def.name + " [white]" + def.params).left().width(210f);
                 b.add("[lightgray]" + def.description).left().growX().ellipsis(true);
             }, Styles.flatt, () -> {
                 String filled = prefix + def.name + (def.params.isEmpty() ? "" : " ");

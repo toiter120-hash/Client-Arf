@@ -17,8 +17,7 @@ import mindustry.ui.dialogs.BaseDialog;
 import mindustry.world.Tile;
 
 /**
- * Map & rules overview with team statistics and clickable ore deposit jumpers.
- * Inspired by AbyssOfStarlight MapInfoFrag.
+ * Окно информации о карте: правила, множители, статистика команд и переходы к залежам руд.
  */
 public class ArfMapInfoDialog extends BaseDialog {
     private final Table body = new Table();
@@ -26,62 +25,62 @@ public class ArfMapInfoDialog extends BaseDialog {
     private final ObjectIntMap<Item> oreCycle = new ObjectIntMap<>();
 
     public ArfMapInfoDialog() {
-        super(Core.bundle.get("arf.mapinfo.title", "Map Info"));
+        super(Core.bundle.get("arf.mapinfo.title", "Информация о карте"));
         addCloseButton();
         shown(this::rebuild);
-        cont.pane(body).width(540f).maxHeight(540f);
+        cont.pane(body).width(560f).maxHeight(540f);
     }
 
     private void rebuild() {
         body.clear();
         oreTiles.clear();
         if (!Vars.state.isGame()) {
-            body.add("[lightgray]Not in a game.").pad(12f);
+            body.add("[lightgray]Вы не в игре.").pad(12f);
             return;
         }
 
-        // Map header
+        // Заголовок карты
         body.table(Tex.button, t -> {
             t.margin(8f);
             t.add("[accent]" + Vars.state.map.name()).left().row();
-            t.add("[lightgray]Author: [white]" + Vars.state.map.author()
-                + "  [lightgray]| Size: [white]" + Vars.world.width() + "x" + Vars.world.height()
-                + "  [lightgray]| Wave: [white]" + Vars.state.wave).left().padTop(4f);
+            t.add("[lightgray]Автор: [white]" + Vars.state.map.author()
+                + "  [lightgray]| Размер: [white]" + Vars.world.width() + "x" + Vars.world.height()
+                + "  [lightgray]| Волна: [white]" + Vars.state.wave).left().padTop(4f);
         }).growX().padBottom(8f).row();
 
-        // Key rules / multipliers
+        // Правила и множители
         var r = Vars.state.rules;
         body.table(Styles.black5, t -> {
             t.margin(8f);
-            t.add("[accent]Rules & Multipliers").left().colspan(2).padBottom(4f).row();
-            addRule(t, "Build Speed", Strings.fixed(r.buildSpeedMultiplier, 2) + "x");
-            addRule(t, "Unit Damage", Strings.fixed(r.unitDamageMultiplier, 2) + "x");
-            addRule(t, "Unit Health", Strings.fixed(r.unitHealthMultiplier, 2) + "x");
-            addRule(t, "Block Health", Strings.fixed(r.blockHealthMultiplier, 2) + "x");
-            addRule(t, "Block Damage", Strings.fixed(r.blockDamageMultiplier, 2) + "x");
-            addRule(t, "Solar Multiplier", Strings.fixed(r.solarMultiplier, 2) + "x");
-            addRule(t, "PvP / Attack", r.pvp ? "PvP" : (r.attackMode ? "Attack" : "Survival"));
-            addRule(t, "Schematics", r.schematicsAllowed ? "[lime]Allowed" : "[scarlet]Disabled");
-            addRule(t, "Banned Blocks", String.valueOf(r.bannedBlocks.size));
-            addRule(t, "Banned Units", String.valueOf(r.bannedUnits.size));
+            t.add("[accent]Правила и множители").left().colspan(2).padBottom(4f).row();
+            addRule(t, "Скорость постройки", Strings.fixed(r.buildSpeedMultiplier, 2) + "x");
+            addRule(t, "Урон юнитов", Strings.fixed(r.unitDamageMultiplier, 2) + "x");
+            addRule(t, "Здоровье юнитов", Strings.fixed(r.unitHealthMultiplier, 2) + "x");
+            addRule(t, "Прочность блоков", Strings.fixed(r.blockHealthMultiplier, 2) + "x");
+            addRule(t, "Урон блоков", Strings.fixed(r.blockDamageMultiplier, 2) + "x");
+            addRule(t, "Солнечная энергия", Strings.fixed(r.solarMultiplier, 2) + "x");
+            addRule(t, "Режим игры", r.pvp ? "PvP" : (r.attackMode ? "Атака" : "Выживание"));
+            addRule(t, "Схемы", r.schematicsAllowed ? "[lime]Разрешены" : "[scarlet]Запрещены");
+            addRule(t, "Запрещено блоков", String.valueOf(r.bannedBlocks.size));
+            addRule(t, "Запрещено юнитов", String.valueOf(r.bannedUnits.size));
         }).growX().padBottom(8f).row();
 
-        // Active teams
+        // Активные команды
         body.table(Styles.black5, t -> {
             t.margin(8f);
-            t.add("[accent]Active Teams").left().colspan(4).padBottom(4f).row();
+            t.add("[accent]Активные команды").left().colspan(4).padBottom(4f).row();
             for (Team team : Team.all) {
                 if (!team.active()) continue;
                 var d = team.data();
                 if (d.buildings.isEmpty() && d.units.isEmpty()) continue;
-                t.add("[#" + team.color + "]" + team.name).left().width(110f);
-                t.add("Cores: " + d.cores.size).left().width(90f);
-                t.add("Builds: " + d.buildings.size).left().width(120f);
-                t.add("Units: " + d.units.size).left().width(110f).row();
+                t.add("[#" + team.color + "]" + team.name).left().width(115f);
+                t.add("Ядер: " + d.cores.size).left().width(90f);
+                t.add("Блоков: " + d.buildings.size).left().width(125f);
+                t.add("Юнитов: " + d.units.size).left().width(115f).row();
             }
         }).growX().padBottom(8f).row();
 
-        // Scan ore deposits (sampled step for speed on huge maps)
+        // Залежи руд
         for (Tile tile : Vars.world.tiles) {
             Item drop = tile.drop();
             if (drop != null) {
@@ -92,7 +91,7 @@ public class ArfMapInfoDialog extends BaseDialog {
 
         body.table(Styles.black5, t -> {
             t.margin(8f);
-            t.add("[accent]Resources (click to pan camera)").left().colspan(3).padBottom(6f).row();
+            t.add("[accent]Ресурсы на карте (клик — навести камеру)").left().colspan(3).padBottom(6f).row();
             int col = 0;
             for (var entry : oreTiles.entries()) {
                 Item item = entry.key;
@@ -110,14 +109,14 @@ public class ArfMapInfoDialog extends BaseDialog {
                         hide();
                         ArfUtils.toast("[accent]" + item.localizedName + " (" + target.x + ", " + target.y + ")");
                     }
-                }).width(165f).height(36f).pad(2f);
+                }).width(172f).height(36f).pad(2f);
                 if (++col % 3 == 0) t.row();
             }
         }).growX().row();
     }
 
     private static void addRule(Table t, String key, String val) {
-        t.add("[lightgray]" + key + ":").left().width(210f);
+        t.add("[lightgray]" + key + ":").left().width(230f);
         t.add("[white]" + val).left().row();
     }
 }

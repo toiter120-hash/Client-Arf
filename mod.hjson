@@ -1,26 +1,26 @@
-# Display name shown in the Mods menu
+# Название мода в списке модов
 displayName: "Client-Arf"
 
-# Internal mod identifier
+# Внутреннее имя мода
 name: "client-arf"
 
-# Mod author
+# Автор
 author: "Client-Arf"
 
-# Main Java entry class
+# Главный класс Java-мода
 main: "clientarf.ClientArfMod"
 
-# Description shown in the Mods dialog
-description: "Client-side QoL, overlays, automation, and anti-grief mod for Mindustry v8 inspired by AbyssOfStarlight/mindustry-client (Foo's Client + FD)."
+# Описание мода в меню Mindustry
+description: "Клиентский Java-мод для Mindustry v8 с оверлеями, автоматизацией, антигрифом, поиском логики и переводчиком чата по мотивам AbyssOfStarlight/mindustry-client."
 
-# Semantic version
-version: "1.0.0"
+# Версия
+version: "1.1.0"
 
-# Minimum Mindustry build (v8 = build 160)
+# Минимальная версия игры (v8 = build 160)
 minGameVersion: 160
 
-# Java mod
+# Java-мод
 java: true
 
-# Client-side only: excluded from multiplayer mod sync so you can join vanilla servers
+# Клиентский мод: работает на ванильных мультиплеерных серверах без установки на сервер
 hidden: true

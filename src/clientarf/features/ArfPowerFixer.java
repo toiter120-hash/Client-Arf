@@ -79,7 +79,7 @@ public final class ArfPowerFixer {
         }
 
         if (nodes.size < 2) {
-            if (notify) ArfUtils.chat("[lightgray]No disconnected power nodes found.");
+            if (notify) ArfUtils.chat("[lightgray]Разорванных энергоузлов не найдено.");
             return 0;
         }
 
@@ -97,7 +97,6 @@ public final class ArfPowerFixer {
                 PowerNode.PowerNodeBuild b = nodes.get(j);
                 if (b.power.graph == graphA) continue;
 
-                // Prioritize connecting grids where at least one has a deficit or no producers
                 PowerGraph graphB = b.power.graph;
                 int pairKey = Math.min(graphA.getID(), graphB.getID()) * 31 + Math.max(graphA.getID(), graphB.getID());
                 if (pairedGraphs.contains(pairKey)) continue;
@@ -114,8 +113,8 @@ public final class ArfPowerFixer {
         }
 
         if (notify) {
-            if (linked > 0) ArfUtils.chat("[lime]PowerFixer linked [accent]" + linked + "[] disconnected grid(s).");
-            else ArfUtils.chat("[lightgray]All reachable power grids are already connected.");
+            if (linked > 0) ArfUtils.chat("[lime]Починка сети: соединено [accent]" + linked + "[] разорванных сетей.");
+            else ArfUtils.chat("[lightgray]Все доступные энергосети уже соединены.");
         }
         return linked;
     }

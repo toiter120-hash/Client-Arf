@@ -23,10 +23,10 @@ import mindustry.world.blocks.logic.LogicBlock;
 import java.util.regex.Pattern;
 
 /**
- * Unified Logic Processor tools dialog:
- * - Tab 0: Code Search across allied processors (substring or regex)
- * - Tab 1: Logic Unit Control monitor (which processors control which units)
- * - Tab 2: Anti-Attem / Malicious Logic scanner & one-click patcher
+ * Инструменты процессоров:
+ * - Поиск кода (подстрока / регулярные выражения)
+ * - Контроль юнитов логикой (LogicAI)
+ * - Анти-Attem сканер и патчер
  */
 public class ArfLogicToolsDialog extends BaseDialog {
     private int tab = 0;
@@ -35,18 +35,18 @@ public class ArfLogicToolsDialog extends BaseDialog {
     private final Table body = new Table();
 
     public ArfLogicToolsDialog() {
-        super(Core.bundle.get("arf.logic.title", "Logic Processor Tools"));
+        super(Core.bundle.get("arf.logic.title", "Инструменты процессоров"));
         addCloseButton();
 
-        queryField.setMessageText("Search processor code...");
+        queryField.setMessageText("Поиск фрагмента кода...");
         queryField.changed(() -> { if (tab == 0) rebuild(); });
 
         cont.table(tabs -> {
-            tabs.button(Core.bundle.get("arf.logic.search", "Code Search"), Styles.togglet, () -> { tab = 0; rebuild(); })
+            tabs.button(Core.bundle.get("arf.logic.search", "Поиск кода"), Styles.togglet, () -> { tab = 0; rebuild(); })
                 .checked(b -> tab == 0).width(165f).height(40f);
-            tabs.button(Core.bundle.get("arf.logic.units", "Unit Control"), Styles.togglet, () -> { tab = 1; rebuild(); })
-                .checked(b -> tab == 1).width(165f).height(40f);
-            tabs.button(Core.bundle.get("arf.logic.attem", "Anti-Attem"), Styles.togglet, () -> { tab = 2; rebuild(); })
+            tabs.button(Core.bundle.get("arf.logic.units", "Контроль юнитов"), Styles.togglet, () -> { tab = 1; rebuild(); })
+                .checked(b -> tab == 1).width(180f).height(40f);
+            tabs.button(Core.bundle.get("arf.logic.attem", "Анти-Attem"), Styles.togglet, () -> { tab = 2; rebuild(); })
                 .checked(b -> tab == 2).width(165f).height(40f);
         }).padBottom(8f).row();
 
@@ -62,7 +62,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
     private void rebuild() {
         body.clear();
         if (!Vars.state.isGame() || Vars.player == null) {
-            body.add("[lightgray]Not in a game.").pad(12f);
+            body.add("[lightgray]Вы не в игре.").pad(12f);
             return;
         }
 
@@ -77,7 +77,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
         body.table(top -> {
             top.add(queryField).growX().padRight(8f);
             top.add(regexBox).padRight(6f);
-            top.button(Icon.zoom, Styles.cleari, this::rebuild).size(36f);
+            top.button(Icon.zoom, Styles.cleari, this::rebuild).size(36f).tooltip("Искать");
         }).growX().padBottom(8f).row();
 
         String q = queryField.getText();
@@ -86,7 +86,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
             try {
                 pattern = Pattern.compile(q, Pattern.CASE_INSENSITIVE);
             } catch (Exception ex) {
-                body.add("[scarlet]Invalid regex: " + ex.getMessage()).pad(8f).row();
+                body.add("[scarlet]Ошибка регулярного выражения: " + ex.getMessage()).pad(8f).row();
                 return;
             }
         }
@@ -116,12 +116,12 @@ public class ArfLogicToolsDialog extends BaseDialog {
                 row.button(Icon.eye, Styles.cleari, () -> {
                     ArfCamera.lookAtTile(lb.tileX(), lb.tileY());
                     hide();
-                }).size(34f);
+                }).size(34f).tooltip("Перейти к процессору");
             }).growX().padBottom(4f).row();
         }
 
         if (matches == 0) {
-            body.add("[lightgray]No matching processors found.").pad(12f).row();
+            body.add("[lightgray]Подходящих процессоров не найдено.").pad(12f).row();
         }
     }
 
@@ -137,7 +137,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
         });
 
         if (map.isEmpty()) {
-            body.add("[lightgray]No units are currently controlled by logic processors.").pad(14f).row();
+            body.add("[lightgray]Сейчас ни один процессор не управляет юнитами.").pad(14f).row();
             return;
         }
 
@@ -157,7 +157,7 @@ public class ArfLogicToolsDialog extends BaseDialog {
                 row.button(Icon.eye, Styles.cleari, () -> {
                     ArfCamera.lookAtTile(lb.tileX(), lb.tileY());
                     hide();
-                }).size(34f);
+                }).size(34f).tooltip("Перейти к процессору");
             }).growX().padBottom(4f).row();
         }
     }
@@ -166,41 +166,41 @@ public class ArfLogicToolsDialog extends BaseDialog {
         Seq<ArfAntiGrief.SuspiciousProc> found = ArfAntiGrief.scanProcessors();
 
         body.table(top -> {
-            top.add(found.isEmpty() ? "[lime]All processors look clean." : "[scarlet]Detected " + found.size + " suspicious processor(s)").left().growX();
+            top.add(found.isEmpty() ? "[lime]Все процессоры чисты." : "[scarlet]Найдено подозрительных процессоров: " + found.size).left().growX();
             if (!found.isEmpty()) {
-                top.button("Patch All", Icon.warning, Styles.flatt, () -> {
+                top.button("Патчить все", Icon.warning, Styles.flatt, () -> {
                     int n = 0;
                     for (ArfAntiGrief.SuspiciousProc sp : found) {
                         if (ArfAntiGrief.patchProcessor(sp.build)) n++;
                     }
-                    ArfUtils.toast("[lime]Patched " + n + " processor(s)");
+                    ArfUtils.toast("[lime]Пропатчено процессоров: " + n);
                     rebuild();
-                }).height(36f).width(130f);
+                }).height(36f).width(150f);
             }
-            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(36f).padLeft(4f);
+            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(36f).padLeft(4f).tooltip("Обновить");
         }).growX().padBottom(8f).row();
 
         for (ArfAntiGrief.SuspiciousProc sp : found) {
             body.table(Styles.black5, row -> {
                 row.margin(6f);
-                row.add((sp.confirmedAttem ? "[scarlet][ATTEM] " : "[orange][SUS] ") + sp.reason
+                row.add((sp.confirmedAttem ? "[scarlet][ATTEM] " : "[orange][ПОДОЗР.] ") + sp.reason
                     + " [lightgray](" + sp.build.tileX() + ", " + sp.build.tileY() + ")").left().growX();
                 row.button(Icon.eye, Styles.cleari, () -> {
                     ArfCamera.lookAtTile(sp.build.tileX(), sp.build.tileY());
                     hide();
-                }).size(34f).tooltip("Jump to processor");
+                }).size(34f).tooltip("Перейти к процессору");
                 row.button(Icon.wrench, Styles.cleari, () -> {
                     if (ArfAntiGrief.patchProcessor(sp.build)) {
-                        ArfUtils.toast("[lime]Processor patched");
+                        ArfUtils.toast("[lime]Процессор пропатчен");
                         rebuild();
                     }
-                }).size(34f).tooltip("Patch processor");
+                }).size(34f).tooltip("Заменить код процессора");
             }).growX().padBottom(4f).row();
         }
     }
 
     private static String firstMatchingLine(String code, String query) {
-        if (code.isEmpty()) return "<empty>";
+        if (code.isEmpty()) return "<пусто>";
         String[] lines = code.split("\n");
         if (query != null && !query.isEmpty()) {
             String low = query.toLowerCase();

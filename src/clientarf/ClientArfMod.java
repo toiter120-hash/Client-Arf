@@ -113,16 +113,16 @@ public class ClientArfMod extends Mod {
             public void toggleTurretRanges(boolean ally, boolean inverted, boolean overdrives) {
                 if (overdrives) {
                     ArfSettings.showOverdrives = !ArfSettings.showOverdrives;
-                    ArfUtils.toast("Overdrive Ranges: " + (ArfSettings.showOverdrives ? "[lime]ON" : "[scarlet]OFF"));
+                    ArfUtils.toast("Радиус ускорителей и щитов: " + (ArfSettings.showOverdrives ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
                 } else if (ally) {
                     ArfSettings.showAllyTurrets = !ArfSettings.showAllyTurrets;
-                    ArfUtils.toast("Ally Turret Ranges: " + (ArfSettings.showAllyTurrets ? "[lime]ON" : "[scarlet]OFF"));
+                    ArfUtils.toast("Радиус союзных турелей: " + (ArfSettings.showAllyTurrets ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
                 } else if (inverted) {
                     ArfSettings.showInvertedTurrets = !ArfSettings.showInvertedTurrets;
-                    ArfUtils.toast("Inverted Turret Ranges: " + (ArfSettings.showInvertedTurrets ? "[lime]ON" : "[scarlet]OFF"));
+                    ArfUtils.toast("Инверт. радиус турелей: " + (ArfSettings.showInvertedTurrets ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
                 } else {
                     ArfSettings.showEnemyTurrets = !ArfSettings.showEnemyTurrets;
-                    ArfUtils.toast("Enemy Turret Ranges: " + (ArfSettings.showEnemyTurrets ? "[lime]ON" : "[scarlet]OFF"));
+                    ArfUtils.toast("Радиус вражеских турелей: " + (ArfSettings.showEnemyTurrets ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
                 }
                 ArfSettings.saveToggles();
             }
@@ -141,14 +141,14 @@ public class ClientArfMod extends Mod {
             public void toggleAutoTransfer() {
                 ArfSettings.autoTransfer = !ArfSettings.autoTransfer;
                 ArfSettings.saveToggles();
-                ArfUtils.toast("Auto-Transfer: " + (ArfSettings.autoTransfer ? "[lime]ON" : "[scarlet]OFF"));
+                ArfUtils.toast("Автоперенос: " + (ArfSettings.autoTransfer ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             }
 
             @Override
             public void toggleAutoShoot() {
                 ArfSettings.autoShoot = !ArfSettings.autoShoot;
                 ArfSettings.saveToggles();
-                ArfUtils.toast("Auto-Shoot: " + (ArfSettings.autoShoot ? "[lime]ON" : "[scarlet]OFF"));
+                ArfUtils.toast("Автострельба: " + (ArfSettings.autoShoot ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             }
 
             @Override
@@ -176,24 +176,24 @@ public class ClientArfMod extends Mod {
             public void toggleHistoryOverlay() {
                 ArfSettings.showHistoryOverlay = !ArfSettings.showHistoryOverlay;
                 ArfSettings.saveToggles();
-                ArfUtils.toast("History Overlay: " + (ArfSettings.showHistoryOverlay ? "[lime]ON" : "[scarlet]OFF"));
+                ArfUtils.toast("Оверлей истории: " + (ArfSettings.showHistoryOverlay ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             }
 
             @Override
             public void toggleDeathMarkers() {
                 ArfSettings.showDeathMarkers = !ArfSettings.showDeathMarkers;
                 ArfSettings.saveToggles();
-                ArfUtils.toast("Death Markers: " + (ArfSettings.showDeathMarkers ? "[lime]ON" : "[scarlet]OFF"));
+                ArfUtils.toast("Метки смертей юнитов: " + (ArfSettings.showDeathMarkers ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             }
 
             @Override
             public void resetCamera() {
                 ArfCamera.reset();
-                ArfUtils.toast("[lightgray]Camera reset");
+                ArfUtils.toast("[lightgray]Камера сброшена");
             }
         };
 
-        Log.info("[Client-Arf] Loaded successfully.");
+        Log.info("[Client-Arf] Мод успешно загружен.");
     }
 
     private void onWorldLoad() {
@@ -210,7 +210,7 @@ public class ClientArfMod extends Mod {
             Core.app.post(() -> {
                 var found = ArfAntiGrief.scanProcessors();
                 if (!found.isEmpty()) {
-                    ArfUtils.chat("[scarlet]! Anti-Attem detected " + found.size + " suspicious processor(s). Open Logic Tools to inspect/patch.");
+                    ArfUtils.chat("[scarlet]! Анти-Attem обнаружил подозрительные процессоры: " + found.size + " шт. Откройте инструменты логики для проверки.");
                 }
             });
         }

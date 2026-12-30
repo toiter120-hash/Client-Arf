@@ -121,7 +121,7 @@ public final class ArfAntiGrief {
         if (e.unit == null || !e.unit.isPlayer()) return;
 
         Player p = e.unit.getPlayer();
-        String actor = p != null ? p.coloredName() : "Unit";
+        String actor = p != null ? p.coloredName() : "Юнит";
         Block block = e.tile.block();
         ActionType type = e.breaking ? ActionType.BREAK : ActionType.BUILD;
 
@@ -133,13 +133,13 @@ public final class ArfAntiGrief {
         if (highValue) {
             type = ActionType.SUSPICIOUS;
             if (ArfSettings.griefChatAlerts() && p != Vars.player) {
-                ArfUtils.chat("[scarlet]! " + actor + " [white]deconstructed [accent]" + block.localizedName
-                    + "[] at (" + e.tile.x + ", " + e.tile.y + ")");
+                ArfUtils.chat("[scarlet]! " + actor + " [white]снёс [accent]" + block.localizedName
+                    + "[] на (" + e.tile.x + ", " + e.tile.y + ")");
                 ArfCamera.lastTileCoords.set(e.tile.x, e.tile.y);
             }
         }
 
-        addAction(new ActionRecord(type, actor, (e.breaking ? "Broke " : "Built ") + block.localizedName, block, e.tile.x, e.tile.y));
+        addAction(new ActionRecord(type, actor, (e.breaking ? "Снёс " : "Построил ") + block.localizedName, block, e.tile.x, e.tile.y));
     }
 
     public static void onConfig(EventType.ConfigEvent e) {
@@ -149,14 +149,14 @@ public final class ArfAntiGrief {
         String actor = e.player.coloredName();
         Block block = e.tile.block;
         ActionType type = ActionType.CONFIG;
-        String detail = "Configured " + block.localizedName;
+        String detail = "Настроил " + block.localizedName;
 
         // Flag power node disconnections by other players if significant
         if (e.tile instanceof PowerNode.PowerNodeBuild pn && e.value instanceof Integer targetPos) {
             if (pn.power != null && pn.power.links.contains(targetPos)) {
-                detail = "Unlinked " + block.localizedName;
+                detail = "Разорвал связь " + block.localizedName;
                 if (e.player != Vars.player && ArfSettings.griefChatAlerts()) {
-                    ArfUtils.chat("[yellow]Power unlink by " + actor + " [lightgray]at (" + e.tile.tileX() + ", " + e.tile.tileY() + ")");
+                    ArfUtils.chat("[yellow]Разрыв энергосети от " + actor + " [lightgray]на (" + e.tile.tileX() + ", " + e.tile.tileY() + ")");
                 }
             }
         }
@@ -166,10 +166,10 @@ public final class ArfAntiGrief {
             SuspiciousProc check = inspectProcessor(lb);
             if (check != null) {
                 type = ActionType.SUSPICIOUS;
-                detail = "Suspicious logic (" + check.reason + ")";
+                detail = "Подозрительная логика (" + check.reason + ")";
                 if (ArfSettings.griefChatAlerts()) {
-                    ArfUtils.chat("[scarlet]! Suspicious processor by " + actor + " [white](" + check.reason
-                        + ") at (" + lb.tileX() + ", " + lb.tileY() + ")");
+                    ArfUtils.chat("[scarlet]! Подозрительный процессор от " + actor + " [white](" + check.reason
+                        + ") на (" + lb.tileX() + ", " + lb.tileY() + ")");
                     ArfCamera.lastTileCoords.set(lb.tileX(), lb.tileY());
                 }
             }
@@ -182,7 +182,7 @@ public final class ArfAntiGrief {
         Unit u = e.unit;
         if (u == null || Vars.player == null || u.team != Vars.player.team()) return;
 
-        String owner = u.isPlayer() && u.getPlayer() != null ? u.getPlayer().coloredName() : "AI";
+        String owner = u.isPlayer() && u.getPlayer() != null ? u.getPlayer().coloredName() : "ИИ";
         if (deaths.size >= MAX_DEATHS) deaths.remove(0);
         deaths.add(new DeathRecord(u.type, owner, u.x, u.y));
     }
@@ -214,7 +214,7 @@ public final class ArfAntiGrief {
 
         for (String sig : CONFIRMED_ATTEM_SIGNATURES) {
             if (code.contains(sig)) {
-                return new SuspiciousProc(lb, "Confirmed Attem pattern", true);
+                return new SuspiciousProc(lb, "Подтверждённый шаблон Attem", true);
             }
         }
 
@@ -224,13 +224,13 @@ public final class ArfAntiGrief {
         boolean buildsDeconstruct = lower.contains("ucontrol build") && lower.contains("@air");
 
         if (bindsUnit && takesFromCore && dropsItems) {
-            return new SuspiciousProc(lb, "Core item dumping logic", true);
+            return new SuspiciousProc(lb, "Слив ресурсов из ядра", true);
         }
         if (bindsUnit && buildsDeconstruct) {
-            return new SuspiciousProc(lb, "Auto-deconstruct unit logic", false);
+            return new SuspiciousProc(lb, "Автоснос блоков юнитами", false);
         }
         if (lower.contains("ucontrol flag") && lower.contains("ucontrol move 0 0")) {
-            return new SuspiciousProc(lb, "Unit kidnapping logic", false);
+            return new SuspiciousProc(lb, "Увод/похищение юнитов", false);
         }
         return null;
     }

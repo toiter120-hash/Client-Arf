@@ -43,7 +43,19 @@ import mindustry.world.blocks.defense.turrets.Turret;
  */
 public final class ArfAutoPilot {
     public enum Mode {
-        NONE, BUILD, MINE, BUILD_MINE, REPAIR, ASSIST, GOTO
+        NONE("Ожидание"),
+        BUILD("Автостройка"),
+        MINE("Автокопание"),
+        BUILD_MINE("Стройка+Копание"),
+        REPAIR("Авторемонт"),
+        ASSIST("Ассист"),
+        GOTO("Маршрут");
+
+        public final String displayName;
+
+        Mode(String displayName) {
+            this.displayName = displayName;
+        }
     }
 
     private static Mode mode = Mode.NONE;
@@ -81,7 +93,7 @@ public final class ArfAutoPilot {
         mode = newMode;
         currentOreTile = null;
         activeGoal = null;
-        ArfUtils.toast("[accent]Autopilot: " + mode.name());
+        ArfUtils.toast("[accent]Автопилот: " + mode.displayName);
     }
 
     public static void toggleMode(Mode targetMode) {
@@ -93,14 +105,14 @@ public final class ArfAutoPilot {
         gotoTarget.set(tileX * Vars.tilesize, tileY * Vars.tilesize);
         mode = Mode.GOTO;
         activeGoal = gotoTarget;
-        ArfUtils.toast("[accent]Navigating to (" + Mathf.round(tileX) + ", " + Mathf.round(tileY) + ")");
+        ArfUtils.toast("[accent]Полёт к (" + Mathf.round(tileX) + ", " + Mathf.round(tileY) + ")");
     }
 
     public static void assistPlayer(Player target) {
         if (target == null || target == Vars.player) return;
         assistTarget = target;
         mode = Mode.ASSIST;
-        ArfUtils.toast("[accent]Assisting " + target.coloredName());
+        ArfUtils.toast("[accent]Ассист игрока: " + target.coloredName());
     }
 
     public static void stop() {
@@ -112,7 +124,7 @@ public final class ArfAutoPilot {
             if (Vars.player != null && Vars.player.unit() != null) {
                 Vars.player.unit().mineTile = null;
             }
-            ArfUtils.toast("[lightgray]Autopilot stopped");
+            ArfUtils.toast("[lightgray]Автопилот остановлен");
         }
     }
 
@@ -166,7 +178,7 @@ public final class ArfAutoPilot {
         Unit best = findFreeUnit(mega, Vars.player.x, Vars.player.y);
         if (best != null && ArfUtils.consumeAction()) {
             Call.unitControl(Vars.player, best);
-            ArfUtils.toast("[accent]Auto-Mega: switched to Mega");
+            ArfUtils.toast("[accent]Авто-Мега: пересел в Мегу");
         }
     }
 

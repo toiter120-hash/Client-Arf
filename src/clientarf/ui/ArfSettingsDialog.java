@@ -8,28 +8,28 @@ import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
 
 /**
- * Full tabbed Client-Arf Settings & Hotkeys reference dialog (inspired by FD Settings + TrashDialog).
+ * Полноценное окно настроек Client-Arf с вкладками и справкой по клавишам.
  */
 public class ArfSettingsDialog extends BaseDialog {
     private int tab = 0;
     private final Table body = new Table();
 
     public ArfSettingsDialog() {
-        super(Core.bundle.get("arf.settings.title", "Client-Arf Settings"));
+        super(Core.bundle.get("arf.settings.title", "Настройки Client-Arf"));
         addCloseButton();
 
         cont.table(tabs -> {
-            tabs.button(Core.bundle.get("arf.tab.overlays", "Overlays"), Styles.togglet, () -> { tab = 0; rebuild(); })
+            tabs.button(Core.bundle.get("arf.tab.overlays", "Оверлеи"), Styles.togglet, () -> { tab = 0; rebuild(); })
                 .checked(b -> tab == 0).width(135f).height(40f);
-            tabs.button(Core.bundle.get("arf.tab.automation", "Automation"), Styles.togglet, () -> { tab = 1; rebuild(); })
-                .checked(b -> tab == 1).width(135f).height(40f);
-            tabs.button(Core.bundle.get("arf.tab.chat", "Anti-Grief & Chat"), Styles.togglet, () -> { tab = 2; rebuild(); })
+            tabs.button(Core.bundle.get("arf.tab.automation", "Автоматизация"), Styles.togglet, () -> { tab = 1; rebuild(); })
+                .checked(b -> tab == 1).width(150f).height(40f);
+            tabs.button(Core.bundle.get("arf.tab.chat", "Антигриф и чат"), Styles.togglet, () -> { tab = 2; rebuild(); })
                 .checked(b -> tab == 2).width(155f).height(40f);
-            tabs.button(Core.bundle.get("arf.tab.keys", "Hotkeys"), Styles.togglet, () -> { tab = 3; rebuild(); })
+            tabs.button(Core.bundle.get("arf.tab.keys", "Клавиши"), Styles.togglet, () -> { tab = 3; rebuild(); })
                 .checked(b -> tab == 3).width(120f).height(40f);
         }).padBottom(10f).row();
 
-        cont.pane(body).width(560f).maxHeight(500f);
+        cont.pane(body).width(580f).maxHeight(500f);
         shown(this::rebuild);
     }
 
@@ -44,60 +44,59 @@ public class ArfSettingsDialog extends BaseDialog {
     }
 
     private void buildOverlaysTab() {
-        addToggle("Enemy Turret Ranges", ArfSettings.showEnemyTurrets, v -> ArfSettings.showEnemyTurrets = v);
-        addToggle("Ally Turret Ranges", ArfSettings.showAllyTurrets, v -> ArfSettings.showAllyTurrets = v);
-        addToggle("Inverted Turret Ranges (Air/Ground swap)", ArfSettings.showInvertedTurrets, v -> ArfSettings.showInvertedTurrets = v);
-        addToggle("Include Enemy Unit Ranges", ArfSettings.enemyUnitRanges(), v -> ArfSettings.put("enemy-unit-ranges", v));
-        addToggle("Include Ally Unit Ranges", ArfSettings.allyUnitRanges(), v -> ArfSettings.put("ally-unit-ranges", v));
-        addToggle("Show Turrets Through Fog", ArfSettings.ignoreFogForTurrets(), v -> ArfSettings.put("turrets-ignore-fog", v));
-        addToggle("Overdrive & Force Projector Ranges", ArfSettings.showOverdrives, v -> ArfSettings.showOverdrives = v);
-        addToggle("Mass Driver Animated Links", ArfSettings.showMassDrivers, v -> ArfSettings.showMassDrivers = v);
-        addToggle("Enemy Spawn Paths & Drop Zones", ArfSettings.showSpawnPaths, v -> ArfSettings.showSpawnPaths = v);
-        addToggle("Block Efficiency % Labels", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
-        addToggle("Unit Health & Shield Bars", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
-        addToggle("Base Damage/Destruction Alerts", ArfSettings.showBaseAlerts, v -> ArfSettings.showBaseAlerts = v);
-        addToggle("Draw Autopilot Path Line", ArfSettings.drawAutopilotPath(), v -> ArfSettings.put("draw-path", v));
-        addToggle("Smooth Camera Panning", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));
+        addToggle("Радиус вражеских турелей", ArfSettings.showEnemyTurrets, v -> ArfSettings.showEnemyTurrets = v);
+        addToggle("Радиус союзных турелей", ArfSettings.showAllyTurrets, v -> ArfSettings.showAllyTurrets = v);
+        addToggle("Инвертированный радиус (воздух/земля)", ArfSettings.showInvertedTurrets, v -> ArfSettings.showInvertedTurrets = v);
+        addToggle("Показывать радиус вражеских юнитов", ArfSettings.enemyUnitRanges(), v -> ArfSettings.put("enemy-unit-ranges", v));
+        addToggle("Показывать радиус союзных юнитов", ArfSettings.allyUnitRanges(), v -> ArfSettings.put("ally-unit-ranges", v));
+        addToggle("Показывать турели сквозь туман войны", ArfSettings.ignoreFogForTurrets(), v -> ArfSettings.put("turrets-ignore-fog", v));
+        addToggle("Радиус ускорителей и щитов", ArfSettings.showOverdrives, v -> ArfSettings.showOverdrives = v);
+        addToggle("Анимированные линии массовых драйверов", ArfSettings.showMassDrivers, v -> ArfSettings.showMassDrivers = v);
+        addToggle("Пути вражеских волн и зоны высадки", ArfSettings.showSpawnPaths, v -> ArfSettings.showSpawnPaths = v);
+        addToggle("Проценты эффективности блоков (%)", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
+        addToggle("Полосы здоровья и щитов юнитов", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
+        addToggle("Тревоги урона и разрушений базы", ArfSettings.showBaseAlerts, v -> ArfSettings.showBaseAlerts = v);
+        addToggle("Рисовать линию маршрута автопилота", ArfSettings.drawAutopilotPath(), v -> ArfSettings.put("draw-path", v));
+        addToggle("Плавное перемещение камеры", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));
 
-        addSlider("Item Transfer Ring Opacity (%)", ArfSettings.transferRingOpacity(), 0, 100, 5, v -> ArfSettings.put("transfer-ring-opacity", v));
+        addSlider("Прозрачность кольца передачи (%)", ArfSettings.transferRingOpacity(), 0, 100, 5, v -> ArfSettings.put("transfer-ring-opacity", v));
     }
 
     private void buildAutomationTab() {
-        body.add("[accent]Auto-Transfer").left().padBottom(4f).row();
-        addToggle("Enable Auto-Transfer", ArfSettings.autoTransfer, v -> ArfSettings.autoTransfer = v);
-        addToggle("Pull Items from Core", ArfSettings.transferFromCores(), v -> ArfSettings.put("transfer-from-cores", v));
-        addToggle("Pull Items from Containers/Vaults", ArfSettings.transferFromContainers(), v -> ArfSettings.put("transfer-from-containers", v));
-        addToggle("Debug Auto-Transfer Highlights", ArfSettings.transferDebug(), v -> ArfSettings.put("transfer-debug", v));
-        addSlider("Min Core Reserve", ArfSettings.transferMinCoreItems(), 0, 1000, 50, v -> ArfSettings.put("transfer-min-core", v));
-        addSlider("Transfer Delay (ticks)", ArfSettings.transferDelayTicks(), 10, 120, 5, v -> ArfSettings.put("transfer-delay", v));
+        body.add("[accent]Умный автоперенос").left().padBottom(4f).row();
+        addToggle("Включить автоперенос", ArfSettings.autoTransfer, v -> ArfSettings.autoTransfer = v);
+        addToggle("Брать ресурсы из ядер", ArfSettings.transferFromCores(), v -> ArfSettings.put("transfer-from-cores", v));
+        addToggle("Брать ресурсы из контейнеров/хранилищ", ArfSettings.transferFromContainers(), v -> ArfSettings.put("transfer-from-containers", v));
+        addToggle("Подсветка целей автопереноса (отладка)", ArfSettings.transferDebug(), v -> ArfSettings.put("transfer-debug", v));
+        addSlider("Минимальный запас в ядре", ArfSettings.transferMinCoreItems(), 0, 1000, 50, v -> ArfSettings.put("transfer-min-core", v));
+        addSlider("Задержка переноса (тики)", ArfSettings.transferDelayTicks(), 10, 120, 5, v -> ArfSettings.put("transfer-delay", v));
 
-        body.add("[accent]Smart Auto-Shoot").left().padTop(10f).padBottom(4f).row();
-        addToggle("Enable Smart Auto-Shoot (Space+LMB = Lock Target)", ArfSettings.autoShoot, v -> ArfSettings.autoShoot = v);
-        addToggle("Show Aim Reticle & Weapon Range", ArfSettings.autoShootShowAim(), v -> ArfSettings.put("autoshoot-show-aim", v));
-        addToggle("Ignore Enemy Units", ArfSettings.autoShootIgnoreUnits(), v -> ArfSettings.put("autoshoot-ignore-units", v));
-        addToggle("Ignore Healing Allied Buildings", ArfSettings.autoShootIgnoreHeal(), v -> ArfSettings.put("autoshoot-ignore-heal", v));
-        addToggle("Ignore Enemy Buildings", ArfSettings.autoShootIgnoreBlocks(), v -> ArfSettings.put("autoshoot-ignore-blocks", v));
-        addSlider("Auto-Shoot Range Modifier (%)", ArfSettings.autoShootOverrange(), -30, 30, 5, v -> ArfSettings.put("autoshoot-overrange", v));
+        body.add("[accent]Умная автострельба").left().padTop(10f).padBottom(4f).row();
+        addToggle("Включить автострельбу (Space+ЛКМ = захват цели)", ArfSettings.autoShoot, v -> ArfSettings.autoShoot = v);
+        addToggle("Показывать прицел и радиус оружия", ArfSettings.autoShootShowAim(), v -> ArfSettings.put("autoshoot-show-aim", v));
+        addToggle("Игнорировать вражеских юнитов", ArfSettings.autoShootIgnoreUnits(), v -> ArfSettings.put("autoshoot-ignore-units", v));
+        addToggle("Игнорировать ремонт союзных зданий", ArfSettings.autoShootIgnoreHeal(), v -> ArfSettings.put("autoshoot-ignore-heal", v));
+        addToggle("Игнорировать вражеские здания", ArfSettings.autoShootIgnoreBlocks(), v -> ArfSettings.put("autoshoot-ignore-blocks", v));
+        addSlider("Модификатор дальности (%)", ArfSettings.autoShootOverrange(), -30, 30, 5, v -> ArfSettings.put("autoshoot-overrange", v));
 
-        body.add("[accent]Other Automation").left().padTop(10f).padBottom(4f).row();
-        addToggle("Auto-Mega (switch to free Mega every 30s)", ArfSettings.autoMega, v -> ArfSettings.autoMega = v);
-        addToggle("Continuous Power Fixer Loop", ArfSettings.powerFixerContinuous, v -> ArfSettings.powerFixerContinuous = v);
+        body.add("[accent]Прочая автоматизация").left().padTop(10f).padBottom(4f).row();
+        addToggle("Авто-Мега (пересадка в свободную Мегу каждые 30с)", ArfSettings.autoMega, v -> ArfSettings.autoMega = v);
+        addToggle("Постоянная автопочинка энергосетей", ArfSettings.powerFixerContinuous, v -> ArfSettings.powerFixerContinuous = v);
     }
 
     private void buildAntiGriefChatTab() {
-        body.add("[accent]Anti-Grief & Alerts").left().padBottom(4f).row();
-        addToggle("Chat Alerts for High-Value Deconstruct / Suspicious Logic", ArfSettings.griefChatAlerts(), v -> ArfSettings.put("grief-chat-alerts", v));
-        addToggle("Auto-Scan Processors on Map Load", ArfSettings.autoScanAttemOnJoin(), v -> ArfSettings.put("auto-scan-attem", v));
-        addToggle("World Action History Overlay", ArfSettings.showHistoryOverlay, v -> ArfSettings.showHistoryOverlay = v);
-        addToggle("World Unit Death Markers", ArfSettings.showDeathMarkers, v -> ArfSettings.showDeathMarkers = v);
-        addSlider("Base Alert Duration (sec)", ArfSettings.baseAlertDurationSec(), 5, 60, 5, v -> ArfSettings.put("base-alert-sec", v));
+        body.add("[accent]Антигриф и оповещения").left().padBottom(4f).row();
+        addToggle("Уведомления в чат о сносе важных блоков и вредоносной логике", ArfSettings.griefChatAlerts(), v -> ArfSettings.put("grief-chat-alerts", v));
+        addToggle("Автопроверка процессоров (Анти-Attem) при загрузке карты", ArfSettings.autoScanAttemOnJoin(), v -> ArfSettings.put("auto-scan-attem", v));
+        addToggle("Оверлей истории действий на карте", ArfSettings.showHistoryOverlay, v -> ArfSettings.showHistoryOverlay = v);
+        addToggle("Метки мест смертей юнитов на карте", ArfSettings.showDeathMarkers, v -> ArfSettings.showDeathMarkers = v);
+        addSlider("Длительность тревоги базы (сек)", ArfSettings.baseAlertDurationSec(), 5, 60, 5, v -> ArfSettings.put("base-alert-sec", v));
 
-        body.add("[accent]Chat Translator (Google Translate, no API key)").left().padTop(12f).padBottom(4f).row();
-        addToggle("Auto-Translate Incoming Chat Messages", ArfSettings.translateIncoming(), v -> ArfSettings.put("chat-trans-in", v));
+        body.add("[accent]Переводчик чата (Google Translate, без ключей)").left().padTop(12f).padBottom(4f).row();
+        addToggle("Автоперевод входящих сообщений чата", ArfSettings.translateIncoming(), v -> ArfSettings.put("chat-trans-in", v));
 
         body.table(langRow -> {
-            langRow.add("[lightgray]Target Language: [accent]" + ArfSettings.translateTargetLang()).left().padRight(10f);
-            int col = 0;
+            langRow.add("[lightgray]Язык перевода: [accent]" + ArfSettings.translateTargetLang()).left().padRight(10f);
             langRow.table(grid -> {
                 int c = 0;
                 for (String lang : ArfChatTranslator.LANGUAGES) {
@@ -112,25 +111,25 @@ public class ArfSettingsDialog extends BaseDialog {
     }
 
     private void buildHotkeysTab() {
-        addHotkey("CapsLock", "Toggle Client-Arf HUD Panel");
-        addHotkey("Ctrl + K", "Open Client-Arf Command Bar");
-        addHotkey("Ctrl + F", "Open Fuzzy Block / Ore Finder");
-        addHotkey("Ctrl + Shift + F", "Open Logic Processor Code Search");
-        addHotkey("Alt + R", "Toggle Enemy Turret Ranges");
-        addHotkey("Alt + Shift + R", "Toggle Overdrive & Shield Ranges");
-        addHotkey("Alt + Ctrl + R", "Toggle Inverted Turret Ranges");
-        addHotkey("Alt + Y", "Toggle Ally Turret Ranges");
-        addHotkey("Alt + B", "Toggle Auto-Build Autopilot");
-        addHotkey("Alt + M", "Toggle Auto-Mine Autopilot");
-        addHotkey("Alt + T", "Toggle Smart Auto-Transfer");
-        addHotkey("Alt + Q", "Toggle Smart Auto-Shoot");
-        addHotkey("Space + LMB", "Lock / Clear Auto-Shoot Manual Target");
-        addHotkey("Alt + X", "Stop Autopilot & Camera Spectate");
-        addHotkey("Alt + U", "Open Quick Unit Picker");
-        addHotkey("Alt + P", "Open Action History, Alerts & Markers");
-        addHotkey("Alt + H", "Toggle World Action History Overlay");
-        addHotkey("Alt + Shift + H", "Toggle World Unit Death Markers");
-        addHotkey("Alt + C", "Reset Camera to Player");
+        addHotkey("CapsLock", "Показать / скрыть HUD-панель Client-Arf");
+        addHotkey("Ctrl + K", "Открыть командную строку Client-Arf");
+        addHotkey("Ctrl + F", "Быстрый поиск блока или руды");
+        addHotkey("Ctrl + Shift + F", "Поиск по коду процессоров");
+        addHotkey("Alt + R", "Вкл/выкл радиус вражеских турелей");
+        addHotkey("Alt + Shift + R", "Вкл/выкл радиус ускорителей и щитов");
+        addHotkey("Alt + Ctrl + R", "Вкл/выкл инверт. радиус турелей");
+        addHotkey("Alt + Y", "Вкл/выкл радиус союзных турелей");
+        addHotkey("Alt + B", "Вкл/выкл автопилот стройки");
+        addHotkey("Alt + M", "Вкл/выкл автопилот копания");
+        addHotkey("Alt + T", "Вкл/выкл умный автоперенос");
+        addHotkey("Alt + Q", "Вкл/выкл умную автострельбу");
+        addHotkey("Space + ЛКМ", "Захватить / сбросить ручную цель автострельбы");
+        addHotkey("Alt + X", "Остановить автопилот и сбросить камеру");
+        addHotkey("Alt + U", "Открыть быстрый выбор юнита");
+        addHotkey("Alt + P", "Открыть историю, тревоги и метки");
+        addHotkey("Alt + H", "Вкл/выкл оверлей истории действий");
+        addHotkey("Alt + Shift + H", "Вкл/выкл метки смертей юнитов");
+        addHotkey("Alt + C", "Вернуть камеру к игроку");
     }
 
     private void addToggle(String label, boolean current, arc.func.Boolc setter) {
@@ -142,13 +141,13 @@ public class ArfSettingsDialog extends BaseDialog {
 
     private void addSlider(String label, int current, int min, int max, int step, arc.func.Intc setter) {
         body.table(row -> {
-            row.add(label).left().width(280f);
+            row.add(label).left().width(310f);
             var valLabel = row.add("[accent]" + current).width(55f).right().get();
             row.slider(min, max, step, current, f -> {
                 int iv = Math.round(f);
                 valLabel.setText("[accent]" + iv);
                 setter.get(iv);
-            }).width(190f).padLeft(8f);
+            }).width(180f).padLeft(8f);
         }).left().growX().padBottom(6f).row();
     }
 

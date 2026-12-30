@@ -140,15 +140,15 @@ public final class ArfUtils {
 
     public static String formatTimeAgo(long timestampMs) {
         long sec = Math.max(0, (Time.millis() - timestampMs) / 1000L);
-        if (sec < 60) return sec + "s";
+        if (sec < 60) return sec + "с";
         long min = sec / 60;
         long rem = sec % 60;
-        return min + "m " + rem + "s";
+        return min + "м " + rem + "с";
     }
 
     public static String formatCompact(float value) {
-        if (Math.abs(value) >= 1_000_000f) return Strings.fixed(value / 1_000_000f, 1) + "M";
-        if (Math.abs(value) >= 1_000f) return Strings.fixed(value / 1_000f, 1) + "k";
+        if (Math.abs(value) >= 1_000_000f) return Strings.fixed(value / 1_000_000f, 1) + "М";
+        if (Math.abs(value) >= 1_000f) return Strings.fixed(value / 1_000f, 1) + "к";
         return String.valueOf(Mathf.round(value));
     }
 

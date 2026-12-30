@@ -154,7 +154,7 @@ public final class ArfSettings {
             t.checkPref(PREFIX + "transfer-from-cores", true);
             t.checkPref(PREFIX + "transfer-from-containers", true);
             t.sliderPref(PREFIX + "transfer-min-core", 100, 0, 1000, 50, String::valueOf);
-            t.sliderPref(PREFIX + "transfer-delay", 45, 10, 120, 5, v -> v + "t");
+            t.sliderPref(PREFIX + "transfer-delay", 45, 10, 120, 5, v -> v + " т.");
 
             t.checkPref(PREFIX + "auto-shoot", false, v -> autoShoot = v);
             t.sliderPref(PREFIX + "autoshoot-overrange", 0, -30, 30, 5, v -> (v >= 0 ? "+" : "") + v + "%");
@@ -167,7 +167,7 @@ public final class ArfSettings {
             t.pref(new SettingsMenuDialog.SettingsTable.Setting(PREFIX + "open-full-settings") {
                 @Override
                 public void add(SettingsMenuDialog.SettingsTable table) {
-                    table.button(Core.bundle.get("arf.settings.open", "Open Client-Arf Settings"), Icon.settings, () -> {
+                    table.button(Core.bundle.get("arf.settings.open", "Открыть настройки Client-Arf"), Icon.settings, () -> {
                         Dialog active = Core.scene.getDialog();
                         if (active != null) active.hide();
                         openFullDialog.run();

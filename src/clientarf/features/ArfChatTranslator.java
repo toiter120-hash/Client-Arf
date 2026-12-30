@@ -43,7 +43,7 @@ public final class ArfChatTranslator {
         String targetLang = ArfSettings.translateTargetLang();
         translate(clean, targetLang, translated -> {
             if (translated == null || translated.equalsIgnoreCase(clean)) return;
-            Core.app.post(() -> ArfUtils.chat("[#93c5fd][TR→" + targetLang + "] " + sender + "[white]: " + translated));
+            Core.app.post(() -> ArfUtils.chat("[#93c5fd][Перевод→" + targetLang + "] " + sender + "[white]: " + translated));
         });
     }
 

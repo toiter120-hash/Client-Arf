@@ -15,20 +15,19 @@ import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
 
 /**
- * Quick Unit Picker dialog with live free/total counts, cursor-proximity mode, and Auto-Mega toggle.
- * Inspired by Foo's Client UnitPicker & AbyssOfStarlight AutoMega.
+ * Быстрый выбор свободного юнита команды + переключатель Авто-Мега.
  */
 public class ArfUnitPickerDialog extends BaseDialog {
-    private final CheckBox nearCursor = new CheckBox(Core.bundle.get("arf.unitpicker.cursor", "Closest to cursor"));
+    private final CheckBox nearCursor = new CheckBox(Core.bundle.get("arf.unitpicker.cursor", "Ближайший к курсору"));
     private final Table grid = new Table();
 
     public ArfUnitPickerDialog() {
-        super(Core.bundle.get("arf.unitpicker.title", "Unit Picker"));
+        super(Core.bundle.get("arf.unitpicker.title", "Выбор юнита"));
         addCloseButton();
 
         cont.table(top -> {
             top.add(nearCursor).left().padRight(16f);
-            top.check(Core.bundle.get("arf.automega", "Auto-Mega (30s)"), ArfSettings.autoMega, v -> {
+            top.check(Core.bundle.get("arf.automega", "Авто-Мега (30с)"), ArfSettings.autoMega, v -> {
                 ArfSettings.autoMega = v;
                 ArfSettings.saveToggles();
             }).left();
@@ -41,7 +40,7 @@ public class ArfUnitPickerDialog extends BaseDialog {
     private void rebuild() {
         grid.clear();
         if (!Vars.state.isGame() || Vars.player == null) {
-            grid.add("[lightgray]Not in a game.").pad(12f);
+            grid.add("[lightgray]Вы не в игре.").pad(12f);
             return;
         }
 
@@ -69,10 +68,10 @@ public class ArfUnitPickerDialog extends BaseDialog {
                 float ry = nearCursor.isChecked() ? Core.input.mouseWorldY() : Vars.player.y;
                 Unit chosen = ArfAutoPilot.findFreeUnit(type, rx, ry);
                 if (chosen == null) {
-                    ArfUtils.toast("[scarlet]No free " + type.localizedName);
+                    ArfUtils.toast("[scarlet]Нет свободных: " + type.localizedName);
                 } else if (ArfUtils.consumeAction()) {
                     Call.unitControl(Vars.player, chosen);
-                    ArfUtils.toast("[lime]Controlled " + type.localizedName);
+                    ArfUtils.toast("[lime]Выбран юнит: " + type.localizedName);
                     hide();
                 }
             }).size(120f, 82f).pad(3f);
@@ -81,7 +80,7 @@ public class ArfUnitPickerDialog extends BaseDialog {
         }
 
         if (shownCount == 0) {
-            grid.add("[lightgray]No controllable team units exist yet.").pad(16f);
+            grid.add("[lightgray]У команды пока нет управляемых юнитов.").pad(16f);
         }
     }
 }

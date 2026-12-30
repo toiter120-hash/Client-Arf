@@ -17,8 +17,7 @@ import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
 
 /**
- * Combined Activity History, Unit Deaths / Base Alerts, and Map Markers manager.
- * Inspired by AbyssOfStarlight HistoryFragment / PlayerBlockListFragment & Foo's MarkerDialog.
+ * Окно истории действий игроков, смертей юнитов / тревог базы и меток карты.
  */
 public class ArfActionLogDialog extends BaseDialog {
     private int tab = 0;
@@ -26,18 +25,18 @@ public class ArfActionLogDialog extends BaseDialog {
     private final TextField markerNameField = new TextField();
 
     public ArfActionLogDialog() {
-        super(Core.bundle.get("arf.log.title", "History, Alerts & Markers"));
+        super(Core.bundle.get("arf.log.title", "История, тревоги и метки"));
         addCloseButton();
 
-        markerNameField.setMessageText("Marker name...");
+        markerNameField.setMessageText("Название метки...");
 
         cont.table(tabs -> {
-            tabs.button(Core.bundle.get("arf.log.actions", "Action Log"), Styles.togglet, () -> { tab = 0; rebuild(); })
+            tabs.button(Core.bundle.get("arf.log.actions", "Лог действий"), Styles.togglet, () -> { tab = 0; rebuild(); })
                 .checked(b -> tab == 0).width(170f).height(40f);
-            tabs.button(Core.bundle.get("arf.log.deaths", "Deaths & Alerts"), Styles.togglet, () -> { tab = 1; rebuild(); })
-                .checked(b -> tab == 1).width(170f).height(40f);
-            tabs.button(Core.bundle.get("arf.log.markers", "Markers"), Styles.togglet, () -> { tab = 2; rebuild(); })
-                .checked(b -> tab == 2).width(170f).height(40f);
+            tabs.button(Core.bundle.get("arf.log.deaths", "Смерти и тревоги"), Styles.togglet, () -> { tab = 1; rebuild(); })
+                .checked(b -> tab == 1).width(185f).height(40f);
+            tabs.button(Core.bundle.get("arf.log.markers", "Метки карты"), Styles.togglet, () -> { tab = 2; rebuild(); })
+                .checked(b -> tab == 2).width(165f).height(40f);
         }).padBottom(8f).row();
 
         cont.pane(body).width(560f).maxHeight(500f);
@@ -60,20 +59,20 @@ public class ArfActionLogDialog extends BaseDialog {
 
     private void buildActionsTab() {
         body.table(top -> {
-            top.check("World History Overlay", ArfSettings.showHistoryOverlay, v -> {
+            top.check("Оверлей истории на карте", ArfSettings.showHistoryOverlay, v -> {
                 ArfSettings.showHistoryOverlay = v;
                 ArfSettings.saveToggles();
             }).left().growX();
             top.button(Icon.trash, Styles.cleari, () -> {
                 ArfAntiGrief.getActions().clear();
                 rebuild();
-            }).size(34f).tooltip("Clear log");
-            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(34f);
+            }).size(34f).tooltip("Очистить лог");
+            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(34f).tooltip("Обновить");
         }).growX().padBottom(8f).row();
 
         Seq<ArfAntiGrief.ActionRecord> list = ArfAntiGrief.getActions();
         if (list.isEmpty()) {
-            body.add("[lightgray]No player actions recorded yet.").pad(16f).row();
+            body.add("[lightgray]Действий игроков пока не записано.").pad(16f).row();
             return;
         }
 
@@ -96,46 +95,46 @@ public class ArfActionLogDialog extends BaseDialog {
                 row.button(Icon.eye, Styles.cleari, () -> {
                     ArfCamera.lookAtTile(r.tileX, r.tileY);
                     hide();
-                }).size(32f);
+                }).size(32f).tooltip("Перейти к координатам");
             }).growX().padBottom(3f).row();
         }
     }
 
     private void buildDeathsAndAlertsTab() {
         body.table(top -> {
-            top.check("World Death Markers", ArfSettings.showDeathMarkers, v -> {
+            top.check("Метки смертей на карте", ArfSettings.showDeathMarkers, v -> {
                 ArfSettings.showDeathMarkers = v;
                 ArfSettings.saveToggles();
             }).left().padRight(12f);
-            top.check("Base Alerts", ArfSettings.showBaseAlerts, v -> {
+            top.check("Тревоги базы", ArfSettings.showBaseAlerts, v -> {
                 ArfSettings.showBaseAlerts = v;
                 ArfSettings.saveToggles();
             }).left().growX();
-            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(34f);
+            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(34f).tooltip("Обновить");
         }).growX().padBottom(8f).row();
 
         Seq<ArfOverlays.BaseAlertEntry> alerts = ArfOverlays.getBaseAlerts();
         if (!alerts.isEmpty()) {
-            body.add("[scarlet]Active Base Alerts (" + alerts.size + ")").left().padBottom(4f).row();
+            body.add("[scarlet]Активные тревоги базы (" + alerts.size + ")").left().padBottom(4f).row();
             for (int i = alerts.size - 1; i >= 0; i--) {
                 ArfOverlays.BaseAlertEntry a = alerts.get(i);
                 body.table(Styles.black5, row -> {
                     row.margin(5f);
-                    row.add((a.destroyed ? "[scarlet]Destroyed" : "[accent]Damaged")
-                        + " [white]at (" + a.tileX + ", " + a.tileY + ") [lightgray]"
-                        + ArfUtils.formatTimeAgo(a.lastHitMs) + " ago").left().growX();
+                    row.add((a.destroyed ? "[scarlet]Разрушение" : "[accent]Урон")
+                        + " [white]на (" + a.tileX + ", " + a.tileY + ") [lightgray]"
+                        + ArfUtils.formatTimeAgo(a.lastHitMs) + " назад").left().growX();
                     row.button(Icon.eye, Styles.cleari, () -> {
                         ArfCamera.lookAtTile(a.tileX, a.tileY);
                         hide();
-                    }).size(32f);
+                    }).size(32f).tooltip("Навести камеру");
                 }).growX().padBottom(3f).row();
             }
         }
 
-        body.add("[accent]Recent Team Unit Deaths").left().padTop(8f).padBottom(4f).row();
+        body.add("[accent]Недавние смерти юнитов команды").left().padTop(8f).padBottom(4f).row();
         Seq<ArfAntiGrief.DeathRecord> deaths = ArfAntiGrief.getDeaths();
         if (deaths.isEmpty()) {
-            body.add("[lightgray]No team unit deaths recorded yet.").pad(12f).row();
+            body.add("[lightgray]Смертей союзных юнитов пока не зафиксировано.").pad(12f).row();
             return;
         }
 
@@ -144,12 +143,12 @@ public class ArfActionLogDialog extends BaseDialog {
             body.table(Styles.black5, row -> {
                 row.margin(5f);
                 row.image(d.unitType.uiIcon).size(22f).padRight(6f);
-                row.add("[white]" + d.unitType.localizedName + " [lightgray](" + d.owner + ") at ("
+                row.add("[white]" + d.unitType.localizedName + " [lightgray](" + d.owner + ") на ("
                     + d.tileX + ", " + d.tileY + ") " + ArfUtils.formatTimeAgo(d.timeMs)).left().growX();
                 row.button(Icon.eye, Styles.cleari, () -> {
                     ArfCamera.lookAtTile(d.tileX, d.tileY);
                     hide();
-                }).size(32f);
+                }).size(32f).tooltip("Навести камеру");
             }).growX().padBottom(3f).row();
         }
     }
@@ -157,22 +156,22 @@ public class ArfActionLogDialog extends BaseDialog {
     private void buildMarkersTab() {
         body.table(add -> {
             add.add(markerNameField).growX().padRight(6f);
-            add.button("At Player", Icon.add, Styles.flatt, () -> {
+            add.button("На позиции", Icon.add, Styles.flatt, () -> {
                 if (!Vars.state.isGame() || Vars.player == null) return;
-                String name = markerNameField.getText().isBlank() ? "Mark-" + (ArfMarkers.all().size + 1) : markerNameField.getText().trim();
+                String name = markerNameField.getText().isBlank() ? "Метка-" + (ArfMarkers.all().size + 1) : markerNameField.getText().trim();
                 ArfMarkers.add(Vars.player.tileX(), Vars.player.tileY(), name);
                 markerNameField.setText("");
                 rebuild();
-            }).height(38f).width(120f);
+            }).height(38f).width(145f);
             add.button(Icon.trash, Styles.cleari, () -> {
                 ArfMarkers.clear();
                 rebuild();
-            }).size(38f).padLeft(4f).tooltip("Clear all markers");
+            }).size(38f).padLeft(4f).tooltip("Удалить все метки");
         }).growX().padBottom(10f).row();
 
         Seq<ArfMarkers.Marker> all = ArfMarkers.all();
         if (all.isEmpty()) {
-            body.add("[lightgray]No map markers yet.").pad(14f).row();
+            body.add("[lightgray]Меток на карте пока нет.").pad(14f).row();
             return;
         }
 
@@ -184,15 +183,15 @@ public class ArfActionLogDialog extends BaseDialog {
                 row.button(Icon.eye, Styles.cleari, () -> {
                     ArfCamera.lookAtTile(m.tileX, m.tileY);
                     hide();
-                }).size(32f).tooltip("Look at marker");
+                }).size(32f).tooltip("Навести камеру");
                 row.button(Icon.right, Styles.cleari, () -> {
                     ArfAutoPilot.goToTile(m.tileX, m.tileY);
                     hide();
-                }).size(32f).tooltip("Autopilot GoTo");
+                }).size(32f).tooltip("Полёт автопилота");
                 row.button(Icon.cancel, Styles.cleari, () -> {
                     ArfMarkers.remove(m);
                     rebuild();
-                }).size(32f).tooltip("Delete");
+                }).size(32f).tooltip("Удалить");
             }).growX().padBottom(3f).row();
         }
     }
