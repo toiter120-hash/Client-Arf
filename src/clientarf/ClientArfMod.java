@@ -195,6 +195,13 @@ public class ClientArfMod extends Mod {
             }
 
             @Override
+            public void toggleNoSlide() {
+                ArfSettings.noUnitSlide = !ArfSettings.noUnitSlide;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Без скольжения юнита: " + (ArfSettings.noUnitSlide ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            }
+
+            @Override
             public void resetCamera() {
                 ArfCamera.reset();
                 ArfUtils.toast("[lightgray]Камера сброшена");
@@ -234,8 +241,34 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.update();
         ArfAutoShoot.update();
         ArfAutoPilot.update();
+        updateNoUnitSlide();
         if (keyActions != null) {
             ArfKeybinds.update(keyActions);
+        }
+    }
+
+    /** Гасит инерцию/скольжение юнита сразу после отпускания клавиш движения. */
+    private void updateNoUnitSlide() {
+        if (!ArfSettings.noUnitSlide || !Vars.state.isGame() || Vars.state.isPaused()) return;
+        if (ArfAutoPilot.isActive() || Vars.player == null || Vars.player.dead()) return;
+
+        mindustry.gen.Unit unit = Vars.player.unit();
+        if (unit == null || unit.dead() || unit instanceof mindustry.gen.BlockUnitUnit) return;
+
+        boolean hasMoveInput = false;
+        if (Vars.control != null && Vars.control.input instanceof mindustry.input.DesktopInput di) {
+            float xa = Core.input.axis(mindustry.input.Binding.moveX);
+            float ya = Core.input.axis(mindustry.input.Binding.moveY);
+            boolean mouseMove = Core.input.keyDown(mindustry.input.Binding.mouseMove);
+            boolean typing = ArfUtils.isTyping();
+            hasMoveInput = (!typing && (Math.abs(xa) > 0.01f || Math.abs(ya) > 0.01f || mouseMove))
+                || !di.movement.isZero(0.01f);
+        } else if (Vars.mobile) {
+            hasMoveInput = Core.input.isTouched();
+        }
+
+        if (!hasMoveInput) {
+            unit.vel.setZero();
         }
     }
 

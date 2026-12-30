@@ -81,6 +81,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addSlider("Модификатор дальности (%)", ArfSettings.autoShootOverrange(), -30, 30, 5, v -> ArfSettings.put("autoshoot-overrange", v));
 
         body.add("[accent]Прочая автоматизация").left().padTop(10f).padBottom(4f).row();
+        addToggle("Отключить скольжение юнита после остановки (Alt+S)", ArfSettings.noUnitSlide, v -> ArfSettings.noUnitSlide = v);
         addToggle("Авто-Мега (пересадка в свободную Мегу каждые 30с)", ArfSettings.autoMega, v -> ArfSettings.autoMega = v);
         addToggle("Постоянная автопочинка энергосетей", ArfSettings.powerFixerContinuous, v -> ArfSettings.powerFixerContinuous = v);
     }
@@ -124,6 +125,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addHotkey("Alt + M", "Вкл/выкл автопилот копания");
         addHotkey("Alt + T", "Вкл/выкл умный автоперенос");
         addHotkey("Alt + Q", "Вкл/выкл умную автострельбу");
+        addHotkey("Alt + S", "Вкл/выкл остановку без скольжения юнита");
         addHotkey("Space + ЛКМ", "Захватить / сбросить ручную цель автострельбы");
         addHotkey("Alt + X", "Остановить автопилот и сбросить камеру");
         addHotkey("Alt + U", "Открыть быстрый выбор юнита");

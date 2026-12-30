@@ -244,6 +244,11 @@ public class ArfHudPanel {
             row.button(Icon.logic, Styles.cleari, () -> logicDialog.showTab(0)).size(31f).pad(1f).tooltip("Поиск логики / Юниты / Анти-Attem");
             row.button(Icon.players, Styles.cleari, unitDialog::show).size(31f).pad(1f).tooltip("Выбор юнита (Alt+U)");
             row.button(Icon.book, Styles.cleari, () -> logDialog.showTab(0)).size(31f).pad(1f).tooltip("История, тревоги и метки (Alt+P)");
+            toggleIcon(row, Icon.lock, "Без скольжения юнита после остановки (Alt+S)", () -> ArfSettings.noUnitSlide, () -> {
+                ArfSettings.noUnitSlide = !ArfSettings.noUnitSlide;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Без скольжения юнита: " + (ArfSettings.noUnitSlide ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            });
             row.button(Icon.settings, Styles.cleari, settingsDialog::show).size(31f).pad(1f).tooltip("Настройки Client-Arf");
         }).left().padBottom(5f).row();
 

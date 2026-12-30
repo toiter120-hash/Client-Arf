@@ -33,6 +33,7 @@ public final class ArfSettings {
     public static boolean autoShoot = false;
     public static boolean autoMega = false;
     public static boolean powerFixerContinuous = false;
+    public static boolean noUnitSlide = false;
 
     // Panel visibility
     public static boolean panelVisible = true;
@@ -57,6 +58,7 @@ public final class ArfSettings {
         autoShoot = getBool("auto-shoot", false);
         autoMega = getBool("auto-mega", false);
         powerFixerContinuous = getBool("power-fixer-loop", false);
+        noUnitSlide = getBool("no-unit-slide", false);
 
         panelVisible = getBool("panel-visible", true);
     }
@@ -78,6 +80,7 @@ public final class ArfSettings {
         put("auto-shoot", autoShoot);
         put("auto-mega", autoMega);
         put("power-fixer-loop", powerFixerContinuous);
+        put("no-unit-slide", noUnitSlide);
         put("panel-visible", panelVisible);
     }
 

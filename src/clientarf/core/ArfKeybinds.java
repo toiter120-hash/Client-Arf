@@ -24,6 +24,7 @@ public final class ArfKeybinds {
         void openCommandPrompt();
         void toggleHistoryOverlay();
         void toggleDeathMarkers();
+        void toggleNoSlide();
         void resetCamera();
     }
 
@@ -56,7 +57,7 @@ public final class ArfKeybinds {
             return;
         }
 
-        // Alt + R: Turret / Overdrive ranges (Shift = Overdrives, Ctrl = Inverted, Alt alone = Enemy, Alt+Shift+Ctrl = Ally)
+        // Alt + R: Turret / Overdrive ranges (Shift = Overdrives, Ctrl = Inverted, Alt alone = Enemy)
         if (alt && Core.input.keyTap(KeyCode.r)) {
             if (shift) actions.toggleTurretRanges(false, false, true);
             else if (ctrl) actions.toggleTurretRanges(false, true, false);
@@ -89,6 +90,12 @@ public final class ArfKeybinds {
         // Alt + Q: Auto-Shoot
         if (alt && Core.input.keyTap(KeyCode.q)) {
             actions.toggleAutoShoot();
+            return;
+        }
+
+        // Alt + S: Toggle No Unit Slide (instant stop)
+        if (alt && Core.input.keyTap(KeyCode.s)) {
+            actions.toggleNoSlide();
             return;
         }
 
