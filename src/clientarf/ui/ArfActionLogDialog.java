@@ -57,34 +57,59 @@ public class ArfActionLogDialog extends BaseDialog {
         }
     }
 
+    private final TextField actionSearchField = new TextField();
+    private final Table actionsList = new Table();
+
     private void buildActionsTab() {
+        actionSearchField.setMessageText("Фильтр по игроку или блоку...");
+        actionSearchField.changed(this::rebuildActionsList);
+
         body.table(top -> {
             top.check("Оверлей истории на карте", ArfSettings.showHistoryOverlay, v -> {
                 ArfSettings.showHistoryOverlay = v;
                 ArfSettings.saveToggles();
             }).left().growX();
             top.button(Icon.trash, Styles.cleari, () -> {
-                ArfAntiGrief.getActions().clear();
-                rebuild();
+                ArfAntiGrief.clear();
+                ArfAntiGrief.snapshotWorld();
+                rebuildActionsList();
             }).size(34f).tooltip("Очистить лог");
-            top.button(Icon.refresh, Styles.cleari, this::rebuild).size(34f).tooltip("Обновить");
-        }).growX().padBottom(8f).row();
+            top.button(Icon.refresh, Styles.cleari, this::rebuildActionsList).size(34f).tooltip("Обновить");
+        }).growX().padBottom(6f).row();
 
+        body.add(actionSearchField).growX().padBottom(6f).row();
+        body.add(actionsList).growX().row();
+        rebuildActionsList();
+    }
+
+    private void rebuildActionsList() {
+        actionsList.clear();
         Seq<ArfAntiGrief.ActionRecord> list = ArfAntiGrief.getActions();
         if (list.isEmpty()) {
-            body.add("[lightgray]Действий игроков пока не записано.").pad(16f).row();
+            actionsList.add("[lightgray]Действий игроков пока не записано.").pad(16f).row();
             return;
         }
 
-        for (int i = list.size - 1; i >= Math.max(0, list.size - 100); i--) {
+        String filter = actionSearchField.getText().trim().toLowerCase();
+        int shown = 0;
+
+        for (int i = list.size - 1; i >= 0 && shown < 200; i--) {
             ArfAntiGrief.ActionRecord r = list.get(i);
+            if (!filter.isEmpty()) {
+                String actorLow = arc.util.Strings.stripColors(r.actor).toLowerCase();
+                String detLow = r.detail.toLowerCase();
+                if (!actorLow.contains(filter) && !detLow.contains(filter)) continue;
+            }
+            shown++;
+
             String badge = switch (r.type) {
                 case BUILD -> "[lime][+]";
                 case BREAK -> "[orange][-]";
                 case CONFIG -> "[sky][*]";
+                case DESTROY -> "[coral][X]";
                 case SUSPICIOUS -> "[scarlet][!]";
             };
-            body.table(Styles.black5, row -> {
+            actionsList.table(Styles.black5, row -> {
                 row.margin(5f);
                 if (r.block != null && r.block.uiIcon != null) {
                     row.image(r.block.uiIcon).size(22f).padRight(6f);
@@ -97,6 +122,10 @@ public class ArfActionLogDialog extends BaseDialog {
                     hide();
                 }).size(32f).tooltip("Перейти к координатам");
             }).growX().padBottom(3f).row();
+        }
+
+        if (shown == 0) {
+            actionsList.add("[lightgray]Нет записей по фильтру «" + filter + "».").pad(12f).row();
         }
     }
 

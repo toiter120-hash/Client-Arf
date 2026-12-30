@@ -55,6 +55,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Пути вражеских волн и зоны высадки", ArfSettings.showSpawnPaths, v -> ArfSettings.showSpawnPaths = v);
         addToggle("Проценты эффективности блоков (%)", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
         addToggle("Полосы здоровья и щитов юнитов", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
+        addToggle("Окно ресурсов ядра вверху экрана", ArfSettings.showCoreHud, v -> ArfSettings.showCoreHud = v);
         addToggle("Тревоги урона и разрушений базы", ArfSettings.showBaseAlerts, v -> ArfSettings.showBaseAlerts = v);
         addToggle("Рисовать линию маршрута автопилота", ArfSettings.drawAutopilotPath(), v -> ArfSettings.put("draw-path", v));
         addToggle("Плавное перемещение камеры", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));

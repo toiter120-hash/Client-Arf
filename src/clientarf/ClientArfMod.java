@@ -18,6 +18,7 @@ import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPowerFixer;
 import clientarf.ui.ArfActionLogDialog;
 import clientarf.ui.ArfCommandDialog;
+import clientarf.ui.ArfCoreItemsHud;
 import clientarf.ui.ArfFindDialog;
 import clientarf.ui.ArfHudPanel;
 import clientarf.ui.ArfLogicToolsDialog;
@@ -43,6 +44,7 @@ public class ClientArfMod extends Mod {
     private ArfCommandDialog cmdDialog;
     private ArfSettingsDialog settingsDialog;
     private ArfHudPanel hudPanel;
+    private ArfCoreItemsHud coreItemsHud;
 
     private ArfKeybinds.Actions keyActions;
 
@@ -61,12 +63,15 @@ public class ClientArfMod extends Mod {
         Events.on(EventType.ClientLoadEvent.class, e -> onClientLoad());
         Events.on(EventType.WorldLoadEvent.class, e -> onWorldLoad());
 
+        Events.on(EventType.TilePreChangeEvent.class, ArfAntiGrief::onTilePreChange);
+        Events.on(EventType.BlockBuildBeginEvent.class, ArfAntiGrief::onBlockBuildBegin);
         Events.on(EventType.BlockBuildEndEvent.class, ArfAntiGrief::onBlockBuildEnd);
         Events.on(EventType.ConfigEvent.class, ArfAntiGrief::onConfig);
         Events.on(EventType.UnitDestroyEvent.class, ArfAntiGrief::onUnitDestroy);
 
         Events.on(EventType.BuildDamageEvent.class, e -> ArfOverlays.recordBaseAlert(e.build, false));
         Events.on(EventType.BlockDestroyEvent.class, e -> {
+            ArfAntiGrief.onBlockDestroy(e);
             if (e.tile != null && e.tile.build != null) {
                 ArfOverlays.recordBaseAlert(e.tile.build, true);
             }
@@ -99,6 +104,9 @@ public class ClientArfMod extends Mod {
             unitDialog, logDialog, cmdDialog, settingsDialog
         );
         hudPanel.build(Vars.ui.hudGroup);
+
+        coreItemsHud = new ArfCoreItemsHud();
+        coreItemsHud.build(Vars.ui.hudGroup);
 
         ArfSettings.registerVanillaSettings(() -> settingsDialog.show());
 
@@ -205,6 +213,8 @@ public class ClientArfMod extends Mod {
         ArfAutoPilot.reset();
         ArfPowerFixer.reset();
         ArfAntiGrief.clear();
+        ArfAntiGrief.snapshotWorld();
+        if (coreItemsHud != null) coreItemsHud.reset();
 
         if (ArfSettings.autoScanAttemOnJoin()) {
             Core.app.post(() -> {
