@@ -38,6 +38,7 @@ public final class ArfSettings {
     public static boolean autoMega = false;
     public static boolean powerFixerContinuous = false;
     public static boolean noUnitSlide = false;
+    public static boolean autoRestartOnModChange = true;
 
     // Panel visibility
     public static boolean panelVisible = true;
@@ -67,6 +68,7 @@ public final class ArfSettings {
         autoMega = getBool("auto-mega", false);
         powerFixerContinuous = getBool("power-fixer-loop", false);
         noUnitSlide = getBool("no-unit-slide", false);
+        autoRestartOnModChange = getBool("auto-restart-mods", true);
 
         panelVisible = getBool("panel-visible", true);
     }
@@ -93,6 +95,7 @@ public final class ArfSettings {
         put("auto-mega", autoMega);
         put("power-fixer-loop", powerFixerContinuous);
         put("no-unit-slide", noUnitSlide);
+        put("auto-restart-mods", autoRestartOnModChange);
         put("panel-visible", panelVisible);
     }
 
@@ -124,6 +127,11 @@ public final class ArfSettings {
     public static int zoneOpacity() { return Mathf.clamp(getInt("zone-opacity", 25), 5, 70); }
     public static boolean drawAutopilotPath() { return getBool("draw-path", true); }
     public static boolean smoothCamera() { return getBool("smooth-camera", true); }
+
+    // Auto-drill settings
+    public static boolean autoDrillUseBridges() { return getBool("autodrill-use-bridges", true); }
+    public static boolean autoDrillPlaceSupport() { return getBool("autodrill-support", true); }
+    public static int autoDrillQuality() { return Mathf.clamp(getInt("autodrill-quality", 2), 1, 5); }
 
     // Auto-transfer settings
     public static boolean transferFromCores() { return getBool("transfer-from-cores", true); }
@@ -160,6 +168,7 @@ public final class ArfSettings {
         if (Vars.ui == null || Vars.ui.settings == null) return;
 
         Vars.ui.settings.addCategory(Core.bundle.get("arf.category", "Client-Arf"), Icon.commandRally, t -> {
+            t.checkPref(PREFIX + "auto-restart-mods", true, v -> autoRestartOnModChange = v);
             t.checkPref(PREFIX + "show-mass-drivers", true, v -> showMassDrivers = v);
             t.checkPref(PREFIX + "base-alerts", true, v -> showBaseAlerts = v);
             t.checkPref(PREFIX + "enemy-unit-ranges", true);
@@ -168,6 +177,9 @@ public final class ArfSettings {
             t.sliderPref(PREFIX + "transfer-ring-opacity", 35, 0, 100, 5, v -> v + "%");
             t.checkPref(PREFIX + "draw-path", true);
             t.checkPref(PREFIX + "smooth-camera", true);
+
+            t.checkPref(PREFIX + "autodrill-use-bridges", true);
+            t.checkPref(PREFIX + "autodrill-support", true);
 
             t.checkPref(PREFIX + "auto-transfer", false, v -> autoTransfer = v);
             t.checkPref(PREFIX + "transfer-from-cores", true);

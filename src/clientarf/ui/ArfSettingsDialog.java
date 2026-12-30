@@ -85,7 +85,13 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Игнорировать вражеские здания", ArfSettings.autoShootIgnoreBlocks(), v -> ArfSettings.put("autoshoot-ignore-blocks", v));
         addSlider("Модификатор дальности (%)", ArfSettings.autoShootOverrange(), -30, 30, 5, v -> ArfSettings.put("autoshoot-overrange", v));
 
-        body.add("[accent]Прочая автоматизация").left().padTop(10f).padBottom(4f).row();
+        body.add("[accent]Автобуры (Auto Drill, Alt+D)").left().padTop(10f).padBottom(4f).row();
+        addToggle("Сетка с мостами для буров 2x2 (как в Auto Drill)", ArfSettings.autoDrillUseBridges(), v -> ArfSettings.put("autodrill-use-bridges", v));
+        addToggle("Ставить водокачки и энергоузлы у лаз./взрыв. буров", ArfSettings.autoDrillPlaceSupport(), v -> ArfSettings.put("autodrill-support", v));
+        addSlider("Качество оптимизации буров", ArfSettings.autoDrillQuality(), 1, 5, 1, v -> ArfSettings.put("autodrill-quality", v));
+
+        body.add("[accent]Прочая автоматизация и клиент").left().padTop(10f).padBottom(4f).row();
+        addToggle("Автоперезапуск игры после изменения модов", ArfSettings.autoRestartOnModChange, v -> ArfSettings.autoRestartOnModChange = v);
         addToggle("Отключить скольжение юнита после остановки (Alt+S)", ArfSettings.noUnitSlide, v -> ArfSettings.noUnitSlide = v);
         addToggle("Авто-Мега (пересадка в свободную Мегу каждые 30с)", ArfSettings.autoMega, v -> ArfSettings.autoMega = v);
         addToggle("Постоянная автопочинка энергосетей", ArfSettings.powerFixerContinuous, v -> ArfSettings.powerFixerContinuous = v);

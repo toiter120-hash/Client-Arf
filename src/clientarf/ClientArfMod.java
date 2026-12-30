@@ -124,6 +124,8 @@ public class ClientArfMod extends Mod {
         chatCoordsHud.build(Vars.ui.hudGroup);
         prodAnalyzer.build(Vars.ui.hudGroup);
         quickSchemHud.build(Vars.ui.hudGroup);
+        ArfAutoDrill.build(Vars.ui.hudGroup);
+        clientarf.features.ArfAutoRestart.init();
 
         clientarf.features.ArfZoneRenderer.load();
 

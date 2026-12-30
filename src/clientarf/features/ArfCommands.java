@@ -292,6 +292,8 @@ public final class ArfCommands {
                 Core.app.post(() -> ArfUtils.chat("[#93c5fd][Перевод→" + lang + "][white] " + res)));
         });
 
+        register("restart", "", "Перезапустить Mindustry автоматически", args -> ArfAutoRestart.restartNow(true));
+
         register("js", "<код...>", "Выполнить локальный JavaScript-код", args -> {
             if (args.length == 0) return;
             String code = String.join(" ", args);
