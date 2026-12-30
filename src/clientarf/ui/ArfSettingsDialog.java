@@ -51,6 +51,8 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Показывать радиус союзных юнитов", ArfSettings.allyUnitRanges(), v -> ArfSettings.put("ally-unit-ranges", v));
         addToggle("Показывать турели сквозь туман войны", ArfSettings.ignoreFogForTurrets(), v -> ArfSettings.put("turrets-ignore-fog", v));
         addToggle("Радиус ускорителей и щитов", ArfSettings.showOverdrives, v -> ArfSettings.showOverdrives = v);
+        addToggle("Зоны хилок и регенераторов MI2 (Alt+E)", ArfSettings.showMenderZones, v -> ArfSettings.showMenderZones = v);
+        addToggle("Линии от процессоров к юнитам (Alt+V)", ArfSettings.showLogicUnitLines, v -> ArfSettings.showLogicUnitLines = v);
         addToggle("Анимированные линии массовых драйверов", ArfSettings.showMassDrivers, v -> ArfSettings.showMassDrivers = v);
         addToggle("Пути вражеских волн и зоны высадки", ArfSettings.showSpawnPaths, v -> ArfSettings.showSpawnPaths = v);
         addToggle("Проценты эффективности блоков (%)", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
@@ -63,7 +65,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Плавное перемещение камеры", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));
 
         addSlider("Прозрачность кольца передачи (%)", ArfSettings.transferRingOpacity(), 0, 100, 5, v -> ArfSettings.put("transfer-ring-opacity", v));
-        addSlider("Прозрачность зон MI2 (турели/ускорители, %)", ArfSettings.zoneOpacity(), 5, 70, 5, v -> ArfSettings.put("zone-opacity", v));
+        addSlider("Прозрачность зон MI2 (турели/хилки/ускорители, %)", ArfSettings.zoneOpacity(), 5, 70, 5, v -> ArfSettings.put("zone-opacity", v));
     }
 
     private void buildAutomationTab() {
@@ -128,6 +130,8 @@ public class ArfSettingsDialog extends BaseDialog {
         addHotkey("Alt + Shift + R", "Вкл/выкл радиус ускорителей и щитов");
         addHotkey("Alt + Ctrl + R", "Вкл/выкл инверт. радиус турелей");
         addHotkey("Alt + Y", "Вкл/выкл радиус союзных турелей");
+        addHotkey("Alt + E", "Вкл/выкл зоны хилок и регенераторов MI2");
+        addHotkey("Alt + V", "Вкл/выкл линии от процессоров к юнитам");
         addHotkey("Alt + B", "Вкл/выкл автопилот стройки");
         addHotkey("Alt + M", "Вкл/выкл автопилот копания");
         addHotkey("Alt + T", "Вкл/выкл умный автоперенос");

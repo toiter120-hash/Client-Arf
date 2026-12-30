@@ -10,6 +10,7 @@ import arc.math.geom.Geometry;
 import arc.math.geom.Intersector;
 import arc.math.geom.Rect;
 import arc.struct.FloatSeq;
+import arc.struct.ObjectMap;
 import arc.struct.Seq;
 import arc.util.Align;
 import arc.util.Interval;
@@ -18,6 +19,7 @@ import arc.util.Tmp;
 import clientarf.core.ArfSettings;
 import mindustry.Vars;
 import mindustry.ai.Pathfinder;
+import mindustry.ai.types.LogicAI;
 import mindustry.content.Blocks;
 import mindustry.game.Team;
 import mindustry.gen.BlockUnitUnit;
@@ -28,15 +30,18 @@ import mindustry.gen.Unit;
 import mindustry.graphics.Drawf;
 import mindustry.graphics.Layer;
 import mindustry.graphics.Pal;
+import mindustry.type.UnitType;
 import mindustry.type.Weapon;
 import mindustry.ui.Fonts;
 import mindustry.world.Tile;
 import mindustry.world.blocks.defense.ForceProjector;
 import mindustry.world.blocks.defense.MendProjector;
 import mindustry.world.blocks.defense.OverdriveProjector;
+import mindustry.world.blocks.defense.RegenProjector;
 import mindustry.world.blocks.defense.turrets.BaseTurret;
 import mindustry.world.blocks.defense.turrets.Turret;
 import mindustry.world.blocks.distribution.MassDriver;
+import mindustry.world.blocks.logic.LogicBlock;
 import mindustry.world.blocks.payloads.PayloadMassDriver;
 import mindustry.world.blocks.power.PowerGenerator;
 import mindustry.world.blocks.production.Drill;
@@ -79,6 +84,8 @@ public final class ArfOverlays {
     private static final FloatSeq spawnFlyerCoords = new FloatSeq();
     private static final Seq<BaseAlertEntry> baseAlerts = new Seq<>();
     private static final Seq<Tile> tmpTiles = new Seq<>();
+    private static final ObjectMap<LogicBlock.LogicBuild, Seq<Unit>> logicUnitGroups = new ObjectMap<>();
+    private static final ObjectMap<UnitType, Integer> logicTypeCounts = new ObjectMap<>();
 
     private ArfOverlays() {}
 
@@ -86,6 +93,8 @@ public final class ArfOverlays {
         spawnGroundTiles.clear();
         spawnFlyerCoords.clear();
         baseAlerts.clear();
+        logicUnitGroups.clear();
+        logicTypeCounts.clear();
     }
 
     public static Seq<BaseAlertEntry> getBaseAlerts() {
@@ -157,8 +166,16 @@ public final class ArfOverlays {
             drawOverdrivesAndShields(bounds);
         }
 
+        if (ArfSettings.showMenderZones) {
+            drawMendersAndRegens(bounds);
+        }
+
         if (ArfSettings.showMassDrivers) {
             drawMassDrivers(bounds);
+        }
+
+        if (ArfSettings.showLogicUnitLines) {
+            drawLogicUnitLines(bounds);
         }
 
         if (ArfSettings.showBlockEfficiency) {
@@ -341,6 +358,192 @@ public final class ArfOverlays {
 
         if (drewOverdrive) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_OVERDRIVE, fillA, borderA, true);
         if (drewShield) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_FORCE_SHIELD, fillA * 0.7f, borderA * 0.8f, false);
+    }
+
+    /** Шейдерные зоны MI2 для ремонтных проекторов (MendProjector, круг) и регенераторов Эрекира (RegenProjector, квадрат). */
+    private static void drawMendersAndRegens(Rect bounds) {
+        Seq<Building> buildings = Vars.player.team().data().buildings;
+        boolean drewMender = false;
+        boolean drewRegen = false;
+
+        for (int i = 0; i < buildings.size; i++) {
+            Building b = buildings.get(i);
+            if (b instanceof MendProjector.MendBuild mb) {
+                MendProjector mp = (MendProjector) mb.block;
+                float range = mp.range + mb.phaseHeat * mp.phaseRangeBoost;
+                if (bounds.overlaps(mb.x - range, mb.y - range, range * 2f, range * 2f)) {
+                    Color col = Tmp.c1.set(mp.baseColor).lerp(mp.phaseColor, mb.phaseHeat);
+                    if (mb.efficiency < 0.99f) {
+                        col.lerp(Color.darkGray, (1f - mb.efficiency) * 0.65f);
+                    }
+                    ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_MENDER, mb.x, mb.y, range, col);
+                    drewMender = true;
+                }
+            } else if (b instanceof RegenProjector.RegenProjectorBuild rb) {
+                RegenProjector rp = (RegenProjector) rb.block;
+                float size = rp.range * Vars.tilesize;
+                float half = size / 2f;
+                if (size > 0f && bounds.overlaps(rb.x - half, rb.y - half, size, size)) {
+                    Color col = Tmp.c1.set(rp.baseColor);
+                    if (rb.efficiency < 0.99f) {
+                        col.lerp(Color.darkGray, (1f - rb.efficiency) * 0.65f);
+                    }
+                    ArfZoneRenderer.drawZoneRect(ArfZoneRenderer.LAYER_REGEN, rb.x, rb.y, size, col);
+                    drewRegen = true;
+                }
+            }
+        }
+
+        float opacity = ArfSettings.zoneOpacity() / 100f;
+        float fillA = Mathf.clamp(opacity * 0.60f, 0.05f, 0.35f);
+        float borderA = Mathf.clamp(opacity * 3.1f, 0.48f, 0.95f);
+
+        if (drewMender) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_MENDER, fillA, borderA, true);
+        if (drewRegen) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_REGEN, fillA, borderA, true);
+    }
+
+    /** Цветные линии от логических процессоров к управляемым ими союзным юнитам (LogicAI) с фокусом при наведении. */
+    private static void drawLogicUnitLines(Rect bounds) {
+        Team myTeam = Vars.player.team();
+        logicUnitGroups.clear();
+
+        Groups.unit.each(u -> {
+            if (u == null || u.dead() || u.team != myTeam) return;
+            if (u.controller() instanceof LogicAI lai && lai.controller instanceof LogicBlock.LogicBuild lb && lb.isValid()) {
+                Seq<Unit> list = logicUnitGroups.get(lb);
+                if (list == null) {
+                    list = new Seq<>(false, 8);
+                    logicUnitGroups.put(lb, list);
+                }
+                list.add(u);
+            }
+        });
+
+        if (logicUnitGroups.isEmpty()) return;
+
+        // Определяем, наведён ли курсор на процессор или на управляемого им юнита
+        float mx = Core.input.mouseWorldX();
+        float my = Core.input.mouseWorldY();
+        LogicBlock.LogicBuild hoveredProc = null;
+
+        for (var entry : logicUnitGroups.entries()) {
+            LogicBlock.LogicBuild lb = entry.key;
+            float procRad = lb.block.size * Vars.tilesize * 0.65f;
+            if (Mathf.within(mx, my, lb.x, lb.y, procRad)) {
+                hoveredProc = lb;
+                break;
+            }
+            Seq<Unit> units = entry.value;
+            for (int i = 0; i < units.size; i++) {
+                Unit u = units.get(i);
+                if (Mathf.within(mx, my, u.x, u.y, Math.max(10f, u.hitSize * 0.9f))) {
+                    hoveredProc = lb;
+                    break;
+                }
+            }
+            if (hoveredProc != null) break;
+        }
+
+        float prevZ = Draw.z();
+        Draw.z(Layer.overlayUI + 0.05f);
+
+        Font font = Fonts.outline;
+        boolean prevInt = font.usesIntegerPositions();
+        font.setUseIntegerPositions(false);
+        float prevScaleX = font.getData().scaleX;
+        float prevScaleY = font.getData().scaleY;
+        font.getData().setScale(0.19f);
+
+        for (var entry : logicUnitGroups.entries()) {
+            LogicBlock.LogicBuild lb = entry.key;
+            Seq<Unit> units = entry.value;
+            boolean isFocused = hoveredProc == lb;
+            boolean dimmed = hoveredProc != null && !isFocused;
+
+            float alpha = isFocused ? 0.96f : (dimmed ? 0.20f : 0.78f);
+            float stroke = isFocused ? 2.2f : (dimmed ? 1.0f : 1.5f);
+
+            float hue = Math.abs(lb.pos() * 137 + 41) % 360f;
+            Color procColor = Tmp.c1.fromHsv(hue, 0.78f, 0.98f);
+
+            boolean procVisible = bounds.contains(lb.x, lb.y);
+            if (procVisible) {
+                float size = lb.block.size * Vars.tilesize;
+                float half = size / 2f;
+                Lines.stroke(isFocused ? 2.6f : 1.6f);
+                Draw.color(Color.black, alpha * 0.55f);
+                Lines.rect(lb.x - half - 2.5f, lb.y - half - 2.5f, size + 5f, size + 5f);
+                Draw.color(procColor, alpha);
+                Lines.rect(lb.x - half - 2f, lb.y - half - 2f, size + 4f, size + 4f);
+            }
+
+            logicTypeCounts.clear();
+            for (int i = 0; i < units.size; i++) {
+                Unit u = units.get(i);
+                logicTypeCounts.put(u.type, logicTypeCounts.get(u.type, 0) + 1);
+
+                boolean unitVisible = bounds.contains(u.x, u.y);
+                boolean segVisible = procVisible || unitVisible
+                    || Intersector.intersectSegmentRectangle(lb.x, lb.y, u.x, u.y, bounds);
+
+                if (segVisible) {
+                    Lines.stroke(stroke + 1.2f);
+                    Draw.color(Color.black, alpha * 0.42f);
+                    Lines.line(lb.x, lb.y, u.x, u.y);
+
+                    Lines.stroke(stroke);
+                    Draw.color(procColor, alpha);
+                    Lines.line(lb.x, lb.y, u.x, u.y);
+
+                    // Бегущая стрелка направления от процессора к юниту
+                    float prog = ((Time.globalTime * 0.014f) + (Math.abs(u.id) % 100) * 0.07f) % 1f;
+                    float ax = Mathf.lerp(lb.x, u.x, prog);
+                    float ay = Mathf.lerp(lb.y, u.y, prog);
+                    if (bounds.contains(ax, ay)) {
+                        float ang = Mathf.angle(u.x - lb.x, u.y - lb.y);
+                        float triRad = isFocused ? 4.4f : 3.2f;
+                        Draw.color(Color.black, alpha * 0.6f);
+                        arc.graphics.g2d.Fill.poly(ax, ay, 3, triRad + 0.9f, ang);
+                        Draw.color(procColor, Math.min(1f, alpha + 0.15f));
+                        arc.graphics.g2d.Fill.poly(ax, ay, 3, triRad, ang);
+                    }
+                }
+
+                if (unitVisible) {
+                    float ringRad = Math.max(6f, u.hitSize * 0.85f);
+                    Lines.stroke(isFocused ? 2.0f : 1.3f);
+                    Draw.color(procColor, alpha);
+                    Lines.circle(u.x, u.y, ringRad);
+                }
+            }
+
+            // Компактная подпись над процессором с типами и количеством юнитов
+            if (procVisible) {
+                StringBuilder sb = new StringBuilder();
+                int shownTypes = 0;
+                int extraTypes = 0;
+                for (var te : logicTypeCounts.entries()) {
+                    if (shownTypes < 3) {
+                        if (shownTypes > 0) sb.append(", ");
+                        sb.append(te.key.localizedName).append(" x").append(te.value);
+                        shownTypes++;
+                    } else {
+                        extraTypes += te.value;
+                    }
+                }
+                if (extraTypes > 0) {
+                    sb.append(" (+").append(extraTypes).append(")");
+                }
+                font.setColor(procColor.r, procColor.g, procColor.b, alpha);
+                font.draw(sb.toString(), lb.x, lb.y + lb.block.size * Vars.tilesize * 0.5f + 8f, 0f, Align.center, false);
+            }
+        }
+
+        font.setColor(Color.white);
+        font.getData().setScale(prevScaleX, prevScaleY);
+        font.setUseIntegerPositions(prevInt);
+        Draw.z(prevZ);
+        Draw.reset();
     }
 
     private static void drawMassDrivers(Rect bounds) {

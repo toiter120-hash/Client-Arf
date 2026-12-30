@@ -7,6 +7,7 @@ import arc.scene.ui.layout.Table;
 import arc.struct.ObjectMap;
 import arc.struct.Seq;
 import clientarf.core.ArfCamera;
+import clientarf.core.ArfSettings;
 import clientarf.core.ArfUtils;
 import clientarf.features.ArfAntiGrief;
 import mindustry.Vars;
@@ -126,6 +127,14 @@ public class ArfLogicToolsDialog extends BaseDialog {
     }
 
     private void buildUnitControl() {
+        body.table(top -> {
+            top.check("Рисовать линии от процессоров к юнитам на карте (Alt+V)", ArfSettings.showLogicUnitLines, v -> {
+                ArfSettings.showLogicUnitLines = v;
+                ArfSettings.saveToggles();
+            }).left().growX();
+            top.button(Icon.refresh, Styles.cleari, 16f, this::rebuild).size(32f).tooltip("Обновить");
+        }).growX().padBottom(8f).row();
+
         ObjectMap<LogicBlock.LogicBuild, ObjectMap<UnitType, Integer>> map = new ObjectMap<>();
 
         Groups.unit.each(u -> {

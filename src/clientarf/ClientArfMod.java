@@ -253,6 +253,20 @@ public class ClientArfMod extends Mod {
             }
 
             @Override
+            public void toggleMenderZones() {
+                ArfSettings.showMenderZones = !ArfSettings.showMenderZones;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Зоны хилок и регенераторов: " + (ArfSettings.showMenderZones ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            }
+
+            @Override
+            public void toggleLogicUnitLines() {
+                ArfSettings.showLogicUnitLines = !ArfSettings.showLogicUnitLines;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Линии процессор → юниты: " + (ArfSettings.showLogicUnitLines ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            }
+
+            @Override
             public void resetCamera() {
                 ArfCamera.reset();
                 ArfUtils.toast("[lightgray]Камера сброшена");

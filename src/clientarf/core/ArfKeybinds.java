@@ -30,6 +30,8 @@ public final class ArfKeybinds {
         void startProdAnalyzer();
         void toggleTransportScan();
         void toggleQuickSchems();
+        void toggleMenderZones();
+        void toggleLogicUnitLines();
         void resetCamera();
     }
 
@@ -71,6 +73,18 @@ public final class ArfKeybinds {
         }
         if (alt && Core.input.keyTap(KeyCode.y)) {
             actions.toggleTurretRanges(true, false, false);
+            return;
+        }
+
+        // Alt + E: Toggle Mender / RegenProjector MI2 shader zones
+        if (alt && Core.input.keyTap(KeyCode.e)) {
+            actions.toggleMenderZones();
+            return;
+        }
+
+        // Alt + V: Toggle Logic Processor-to-Unit lines
+        if (alt && Core.input.keyTap(KeyCode.v)) {
+            actions.toggleLogicUnitLines();
             return;
         }
 

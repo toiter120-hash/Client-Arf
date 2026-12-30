@@ -182,7 +182,7 @@ public class ArfHudPanel {
         panel.add(powerBar).width(288f).height(16f).padBottom(3f).row();
         panel.add(batteryBar).width(288f).height(16f).padBottom(6f).row();
 
-        // 2. Оверлеи (ровно 8 кнопок по 32+4 = 288px)
+        // 2. Оверлеи (2 аккуратных ряда по 5 иконок, вписываются в ширину 288px)
         panel.add("[lightgray]Оверлеи").left().padBottom(2f).row();
         panel.table(row -> {
             toggleIcon(row, Icon.turret, "Зона вражеских турелей (Alt+R)", () -> ArfSettings.showEnemyTurrets, () -> {
@@ -197,6 +197,15 @@ public class ArfHudPanel {
                 ArfSettings.showOverdrives = !ArfSettings.showOverdrives;
                 ArfSettings.saveToggles();
             });
+            toggleIcon(row, Icon.add, "Зоны хилок и регенераторов MI2 (Alt+E)", () -> ArfSettings.showMenderZones, () -> {
+                ArfSettings.showMenderZones = !ArfSettings.showMenderZones;
+                ArfSettings.saveToggles();
+            });
+            toggleIcon(row, Icon.tree, "Линии от процессоров к юнитам (Alt+V)", () -> ArfSettings.showLogicUnitLines, () -> {
+                ArfSettings.showLogicUnitLines = !ArfSettings.showLogicUnitLines;
+                ArfSettings.saveToggles();
+            });
+            row.row();
             toggleIcon(row, Icon.export, "Линии массовых драйверов", () -> ArfSettings.showMassDrivers, () -> {
                 ArfSettings.showMassDrivers = !ArfSettings.showMassDrivers;
                 ArfSettings.saveToggles();

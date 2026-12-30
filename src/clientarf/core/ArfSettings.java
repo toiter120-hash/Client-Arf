@@ -19,6 +19,8 @@ public final class ArfSettings {
     public static boolean showAllyTurrets = false;
     public static boolean showInvertedTurrets = false;
     public static boolean showOverdrives = false;
+    public static boolean showMenderZones = false;
+    public static boolean showLogicUnitLines = false;
     public static boolean showMassDrivers = false;
     public static boolean showSpawnPaths = false;
     public static boolean showBlockEfficiency = false;
@@ -47,6 +49,8 @@ public final class ArfSettings {
         showAllyTurrets = getBool("show-ally-turrets", false);
         showInvertedTurrets = getBool("show-inv-turrets", false);
         showOverdrives = getBool("show-overdrives", false);
+        showMenderZones = getBool("show-mender-zones", false);
+        showLogicUnitLines = getBool("show-logic-unit-lines", false);
         showMassDrivers = getBool("show-mass-drivers", true);
         showSpawnPaths = getBool("show-spawn-paths", false);
         showBlockEfficiency = getBool("show-efficiency", false);
@@ -72,6 +76,8 @@ public final class ArfSettings {
         put("show-ally-turrets", showAllyTurrets);
         put("show-inv-turrets", showInvertedTurrets);
         put("show-overdrives", showOverdrives);
+        put("show-mender-zones", showMenderZones);
+        put("show-logic-unit-lines", showLogicUnitLines);
         put("show-mass-drivers", showMassDrivers);
         put("show-spawn-paths", showSpawnPaths);
         put("show-efficiency", showBlockEfficiency);
