@@ -268,7 +268,7 @@ public final class ArfAutoDrill {
                     .pad(2f)
                     .tooltip(b.localizedName + " (" + b.size + "x" + b.size + ")");
             }
-            row.button(Icon.cancel, Styles.cleari, 18f, ArfAutoDrill::cancel)
+            row.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, 18f, ArfAutoDrill::cancel)
                 .size(POPUP_BTN_SIZE)
                 .pad(2f)
                 .tooltip("Отмена");
@@ -321,24 +321,24 @@ public final class ArfAutoDrill {
         directionPopup.add("[lightgray]" + title).padBottom(3f).row();
         directionPopup.table(grid -> {
             grid.add();
-            grid.button(Icon.up, Styles.cleari, 20f, () -> fireDirection(Direction.UP))
+            grid.button(ArfUtils.fitIcon(Icon.up), Styles.cleari, 20f, () -> fireDirection(Direction.UP))
                 .size(POPUP_BTN_SIZE).pad(2f).tooltip("Вывод вверх");
             grid.add().row();
 
-            grid.button(Icon.left, Styles.cleari, 20f, () -> fireDirection(Direction.LEFT))
+            grid.button(ArfUtils.fitIcon(Icon.left), Styles.cleari, 20f, () -> fireDirection(Direction.LEFT))
                 .size(POPUP_BTN_SIZE).pad(2f).tooltip("Вывод влево");
             if (allowNoOutputOption) {
-                grid.button(Icon.ok, Styles.cleari, 20f, () -> fireDirection(null))
+                grid.button(ArfUtils.fitIcon(Icon.ok), Styles.cleari, 20f, () -> fireDirection(null))
                     .size(POPUP_BTN_SIZE).pad(2f).tooltip("Поставить без вывода конвейеров");
             } else {
-                grid.button(Icon.cancel, Styles.cleari, 18f, ArfAutoDrill::cancel)
+                grid.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, 18f, ArfAutoDrill::cancel)
                     .size(POPUP_BTN_SIZE).pad(2f).tooltip("Отмена");
             }
-            grid.button(Icon.right, Styles.cleari, 20f, () -> fireDirection(Direction.RIGHT))
+            grid.button(ArfUtils.fitIcon(Icon.right), Styles.cleari, 20f, () -> fireDirection(Direction.RIGHT))
                 .size(POPUP_BTN_SIZE).pad(2f).tooltip("Вывод вправо").row();
 
             grid.add();
-            grid.button(Icon.down, Styles.cleari, 20f, () -> fireDirection(Direction.DOWN))
+            grid.button(ArfUtils.fitIcon(Icon.down), Styles.cleari, 20f, () -> fireDirection(Direction.DOWN))
                 .size(POPUP_BTN_SIZE).pad(2f).tooltip("Вывод вниз");
             grid.add();
         });

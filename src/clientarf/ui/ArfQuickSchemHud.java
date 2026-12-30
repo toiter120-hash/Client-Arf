@@ -41,7 +41,7 @@ public class ArfQuickSchemHud {
             hdr.touchable = Touchable.enabled;
             hdr.add("[#7dd3fc]≡ Быстрые схемы").left().growX().padRight(8f);
 
-            hdr.button(Icon.cancel, Styles.cleari, 14f, () -> {
+            hdr.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, 14f, () -> {
                 ArfSettings.showQuickSchems = false;
                 ArfSettings.saveToggles();
             }).size(24f).tooltip("Скрыть панель быстрых схем (Alt+Z)");
@@ -163,7 +163,7 @@ public class ArfQuickSchemHud {
 
         dlg.cont.table(top -> {
             top.add(search).growX().padRight(6f);
-            top.button("Очистить слот", Icon.trash, Styles.flatt, () -> {
+            top.button("Очистить слот", ArfUtils.fitIcon(Icon.trash), Styles.flatt, 16f, () -> {
                 ArfSettings.put("quickschem-" + slot, "");
                 rebuildSlots();
                 dlg.hide();

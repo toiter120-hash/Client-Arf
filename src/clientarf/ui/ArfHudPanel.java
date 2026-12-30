@@ -95,13 +95,13 @@ public class ArfHudPanel {
 
             header.add("[#7dd3fc]≡ Client-Arf").left().growX().padLeft(2f).padRight(8f);
 
-            header.button(Icon.terminal, Styles.cleari, HDR_ICON_SIZE, cmdDialog::show)
+            header.button(ArfUtils.fitIcon(Icon.terminal), Styles.cleari, HDR_ICON_SIZE, cmdDialog::show)
                 .size(HDR_BTN_SIZE).pad(1f).tooltip("Командная строка (Ctrl+K)");
 
-            header.button(Icon.refresh, Styles.cleari, HDR_ICON_SIZE, this::resetPosition)
+            header.button(ArfUtils.fitIcon(Icon.refresh), Styles.cleari, HDR_ICON_SIZE, this::resetPosition)
                 .size(HDR_BTN_SIZE).pad(1f).tooltip("Сбросить позицию панели");
 
-            header.button(Icon.downOpen, Styles.clearNoneTogglei, HDR_ICON_SIZE, () -> {
+            header.button(ArfUtils.fitIcon(Icon.downOpen), Styles.clearNoneTogglei, HDR_ICON_SIZE, () -> {
                 ArfSettings.panelVisible = !ArfSettings.panelVisible;
                 ArfSettings.saveToggles();
             }).checked(b -> ArfSettings.panelVisible)
@@ -309,7 +309,7 @@ public class ArfHudPanel {
                 return sb.toString();
             }).left().growX();
 
-            status.button(Icon.warning, Styles.cleari, HDR_ICON_SIZE, () -> {
+            status.button(ArfUtils.fitIcon(Icon.warning), Styles.cleari, HDR_ICON_SIZE, () -> {
                 var alerts = ArfOverlays.getBaseAlerts();
                 if (!alerts.isEmpty()) {
                     var last = alerts.peek();
@@ -319,7 +319,7 @@ public class ArfHudPanel {
                 }
             }).size(HDR_BTN_SIZE).pad(1f).tooltip("Перейти к последней тревоге базы");
 
-            status.button(Icon.cancel, Styles.cleari, HDR_ICON_SIZE, () -> {
+            status.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, HDR_ICON_SIZE, () -> {
                 ArfAutoPilot.stop();
                 ArfAutoDrill.cancel();
                 ArfCamera.reset();
@@ -360,7 +360,7 @@ public class ArfHudPanel {
     }
 
     private static void toggleIcon(Table row, Drawable icon, String tooltip, arc.func.Boolp checked, Runnable onClick) {
-        row.button(icon, Styles.clearNoneTogglei, ICON_SIZE, onClick)
+        row.button(ArfUtils.fitIcon(icon), Styles.clearNoneTogglei, ICON_SIZE, onClick)
             .checked(b -> checked.get())
             .size(BTN_SIZE)
             .pad(2f)
@@ -368,7 +368,7 @@ public class ArfHudPanel {
     }
 
     private static void actionIcon(Table row, Drawable icon, String tooltip, Runnable onClick) {
-        row.button(icon, Styles.cleari, ICON_SIZE, onClick)
+        row.button(ArfUtils.fitIcon(icon), Styles.cleari, ICON_SIZE, onClick)
             .size(BTN_SIZE)
             .pad(2f)
             .tooltip(tooltip);
@@ -397,7 +397,7 @@ public class ArfHudPanel {
                     if (++c % 3 == 0) grid.row();
                 }
             }).row();
-            d.cont.button("Запустить автокопание", Icon.pick, 20f, () -> {
+            d.cont.button("Запустить автокопание", ArfUtils.fitIcon(Icon.pick), 20f, () -> {
                 d.hide();
                 ArfAutoPilot.setMode(ArfAutoPilot.Mode.MINE);
             }).width(240f).height(44f).padTop(10f);

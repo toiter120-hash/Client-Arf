@@ -35,7 +35,7 @@ public class ArfWaveInfoDialog extends BaseDialog {
             controls.button(Core.bundle.get("arf.waveinfo.now", "Текущая"), Styles.flatt, () -> { waveOffset = 0; rebuild(); }).size(92f, 36f);
             controls.button("+1", Styles.flatt, () -> { waveOffset += 1; rebuild(); }).size(48f, 36f);
             controls.button("+10", Styles.flatt, () -> { waveOffset += 10; rebuild(); }).size(56f, 36f);
-            controls.button(Icon.list, Styles.clearNoneTogglei, 16f, () -> {
+            controls.button(ArfUtils.fitIcon(Icon.list), Styles.clearNoneTogglei, 16f, () -> {
                 detailed = !detailed;
                 rebuild();
             }).checked(b -> detailed).size(38f, 36f).padLeft(8f).tooltip("Подробно (HP и щиты)");

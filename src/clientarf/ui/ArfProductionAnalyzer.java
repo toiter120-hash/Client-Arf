@@ -68,20 +68,20 @@ public class ArfProductionAnalyzer {
             hdr.touchable = Touchable.enabled;
             hdr.add("[#7dd3fc]≡ Анализатор производства").left().growX().padRight(8f);
 
-            hdr.button(Icon.resize, Styles.cleari, 15f, this::startSelection)
-                .size(26f).padRight(2f).tooltip("Выделить новую область (Alt+A)");
+            hdr.button(ArfUtils.fitIcon(Icon.resize), Styles.cleari, 15f, this::startSelection)
+                .size(26f).padLeft(2f).tooltip("Выделить новую область (Alt+A)");
 
-            hdr.button(Icon.refresh, Styles.clearNoneTogglei, 15f, () -> {
+            hdr.button(ArfUtils.fitIcon(Icon.refresh), Styles.clearNoneTogglei, 15f, () -> {
                 useRealEfficiency = !useRealEfficiency;
                 rebuildResults();
-            }).checked(b -> useRealEfficiency).size(26f).padRight(2f)
+            }).checked(b -> useRealEfficiency).size(26f).padLeft(2f)
               .tooltip("Переключить: реальная эффективность / 100% теория");
 
-            hdr.button(Icon.cancel, Styles.cleari, 15f, () -> {
+            hdr.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, 15f, () -> {
                 windowVisible = false;
                 selecting = false;
                 hasFirstCorner = false;
-            }).size(26f).tooltip("Закрыть");
+            }).size(26f).padLeft(2f).tooltip("Закрыть");
 
             hdr.addListener(new InputListener() {
                 float dragX, dragY;

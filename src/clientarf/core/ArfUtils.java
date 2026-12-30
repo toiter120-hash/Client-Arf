@@ -2,6 +2,9 @@ package clientarf.core;
 
 import arc.Core;
 import arc.math.Mathf;
+import arc.scene.style.Drawable;
+import arc.scene.style.TextureRegionDrawable;
+import arc.struct.ObjectMap;
 import arc.struct.Seq;
 import arc.util.Strings;
 import arc.util.Time;
@@ -13,7 +16,7 @@ import mindustry.world.Block;
 
 /**
  * Shared client utilities: local chat feedback, fuzzy matching (biased Levenshtein),
- * and client-side packet rate-limit guard so automation never triggers server kicks.
+ * scalable icon wrapper, and client-side packet rate-limit guard so automation never triggers server kicks.
  */
 public final class ArfUtils {
     private static final int MAX_ACTIONS_PER_WINDOW = 16;
@@ -21,8 +24,26 @@ public final class ArfUtils {
 
     private static int remainingActions = MAX_ACTIONS_PER_WINDOW;
     private static float windowTimer = 0f;
+    private static final ObjectMap<Drawable, Drawable> scaledIconCache = new ObjectMap<>();
 
     private ArfUtils() {}
+
+    /**
+     * Оборачивает глиф-иконку Mindustry (Fonts$10) в чистый TextureRegionDrawable,
+     * который честно масштабируется под заданный imageSize с сохранением пропорций (Scaling.fit)
+     * и никогда не вылезает за границы кнопки.
+     */
+    public static Drawable fitIcon(Drawable icon) {
+        if (icon == null) return null;
+        Drawable cached = scaledIconCache.get(icon);
+        if (cached != null) return cached;
+        if (icon instanceof TextureRegionDrawable trd && trd.getRegion() != null) {
+            TextureRegionDrawable copy = new TextureRegionDrawable(trd.getRegion());
+            scaledIconCache.put(icon, copy);
+            return copy;
+        }
+        return icon;
+    }
 
     public static void updateRateLimit() {
         if (!Vars.net.client()) {

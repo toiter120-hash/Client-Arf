@@ -59,8 +59,8 @@ public class ArfFindDialog extends BaseDialog {
                 row.margin(4f);
                 row.image(block.uiIcon).size(28f).padRight(8f);
                 row.add(block.localizedName).left().growX();
-                row.button(Icon.eye, Styles.cleari, 16f, () -> locateBlock(block, false)).size(32f).pad(1f).tooltip("Навести камеру");
-                row.button(Icon.right, Styles.cleari, 16f, () -> locateBlock(block, true)).size(32f).pad(1f).tooltip("Полёт автопилота");
+                row.button(ArfUtils.fitIcon(Icon.eye), Styles.cleari, 16f, () -> locateBlock(block, false)).size(32f).pad(1f).tooltip("Навести камеру");
+                row.button(ArfUtils.fitIcon(Icon.right), Styles.cleari, 16f, () -> locateBlock(block, true)).size(32f).pad(1f).tooltip("Полёт автопилота");
             }).growX().padBottom(3f).row();
         }
     }

@@ -39,9 +39,9 @@ public class ArfChatCoordsHud {
             manual.add("[lightgray]Перейти вручную:").padRight(6f);
             manual.add(fieldX).width(78f).padRight(4f);
             manual.add(fieldY).width(78f).padRight(6f);
-            manual.button("Камера", Icon.eye, 16f, () -> jumpManual(false)).height(36f).width(120f).padRight(4f);
-            manual.button("Полёт", Icon.right, 16f, () -> jumpManual(true)).height(36f).width(110f).padRight(4f);
-            manual.button(Icon.refresh, Styles.cleari, 16f, () -> {
+            manual.button("Камера", ArfUtils.fitIcon(Icon.eye), 16f, () -> jumpManual(false)).height(36f).width(120f).padRight(4f);
+            manual.button("Полёт", ArfUtils.fitIcon(Icon.right), 16f, () -> jumpManual(true)).height(36f).width(110f).padRight(4f);
+            manual.button(ArfUtils.fitIcon(Icon.refresh), Styles.cleari, 16f, () -> {
                 ArfChatCoords.rescanAllChat();
                 rebuildDialog();
             }).size(36f).tooltip("Пересканировать чат");
@@ -83,14 +83,14 @@ public class ArfChatCoordsHud {
                 panel.margin(6f);
                 panel.table(hdr -> {
                     hdr.add("[#7dd3fc]Координаты из чата").left().growX().padRight(6f);
-                    hdr.button(Icon.refresh, Styles.cleari, 14f, () -> {
+                    hdr.button(ArfUtils.fitIcon(Icon.refresh), Styles.cleari, 14f, () -> {
                         ArfChatCoords.rescanAllChat();
                         rebuildListRows();
-                    }).size(24f).padRight(2f).tooltip("Обновить из чата");
-                    hdr.button(Icon.list, Styles.cleari, 14f, () -> {
+                    }).size(24f).padLeft(2f).tooltip("Обновить из чата");
+                    hdr.button(ArfUtils.fitIcon(Icon.list), Styles.cleari, 14f, () -> {
                         Vars.ui.chatfrag.hide();
                         showDialog();
-                    }).size(24f).tooltip("Открыть полный список");
+                    }).size(24f).padLeft(2f).tooltip("Открыть полный список");
                 }).growX().padBottom(4f).row();
 
                 listRows = new Table();
@@ -137,7 +137,7 @@ public class ArfChatCoordsHud {
                     ArfChatCoords.jumpTo(e.tileX, e.tileY, e.preview);
                 }).growX().height(28f).padRight(2f);
 
-                row.button(Icon.right, Styles.cleari, 14f, () -> {
+                row.button(ArfUtils.fitIcon(Icon.right), Styles.cleari, 14f, () -> {
                     if (Vars.ui.chatfrag != null && Vars.ui.chatfrag.shown()) {
                         Vars.ui.chatfrag.hide();
                     }
@@ -162,11 +162,11 @@ public class ArfChatCoordsHud {
                 row.add("[#7dd3fc](" + e.tileX + ", " + e.tileY + ")").width(92f).left();
                 row.add("[white]" + e.preview + " [lightgray](" + ArfUtils.formatTimeAgo(e.timeMs) + ")")
                     .left().growX().ellipsis(true);
-                row.button(Icon.eye, Styles.cleari, 16f, () -> {
+                row.button(ArfUtils.fitIcon(Icon.eye), Styles.cleari, 16f, () -> {
                     ArfChatCoords.jumpTo(e.tileX, e.tileY, e.preview);
                     listDialog.hide();
                 }).size(32f).pad(1f).tooltip("Переместить камеру");
-                row.button(Icon.right, Styles.cleari, 16f, () -> {
+                row.button(ArfUtils.fitIcon(Icon.right), Styles.cleari, 16f, () -> {
                     ArfAutoPilot.goToTile(e.tileX, e.tileY);
                     listDialog.hide();
                 }).size(32f).pad(1f).tooltip("Отправить автопилот");
