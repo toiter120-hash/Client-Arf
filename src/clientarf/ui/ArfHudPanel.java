@@ -291,7 +291,7 @@ public class ArfHudPanel {
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Без скольжения юнита: " + (ArfSettings.noUnitSlide ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
-            toggleIcon(row, Icon.play, "Анти-АФК: движение/выстрел при простое (" + ArfSettings.antiAfkSeconds() + "с)", () -> ArfSettings.antiAfk, () -> {
+            toggleIcon(row, Icon.play, "Анти-АФК: плавное смещение юнита без стрельбы при простое (" + ArfSettings.antiAfkSeconds() + "с)", () -> ArfSettings.antiAfk, () -> {
                 ArfSettings.antiAfk = !ArfSettings.antiAfk;
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Анти-АФК (" + ArfSettings.antiAfkSeconds() + "с): " + (ArfSettings.antiAfk ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));

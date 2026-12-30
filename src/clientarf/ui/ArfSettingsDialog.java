@@ -61,6 +61,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Полосы здоровья и щитов над юнитами", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
         addToggle("Карточка HP и щита юнита справа при наведении", ArfSettings.showUnitHoverHud, v -> ArfSettings.showUnitHoverHud = v);
         addToggle("Окно ресурсов ядра вверху экрана", ArfSettings.showCoreHud, v -> ArfSettings.showCoreHud = v);
+        addToggle("Окно ресурсов и времени постройки призраков", ArfSettings.showGhostCostHud, v -> ArfSettings.showGhostCostHud = v);
         addToggle("Скан лент и труб при наведении (Alt+L)", ArfSettings.showTransportScan, v -> ArfSettings.showTransportScan = v);
         addToggle("Панель быстрых схем (Alt+Z)", ArfSettings.showQuickSchems, v -> ArfSettings.showQuickSchems = v);
         addToggle("Тревоги урона и разрушений базы", ArfSettings.showBaseAlerts, v -> ArfSettings.showBaseAlerts = v);
@@ -85,17 +86,9 @@ public class ArfSettingsDialog extends BaseDialog {
         addSlider("Задержка переноса (тики)", ArfSettings.transferDelayTicks(), 5, 120, 5, v -> ArfSettings.put("transfer-delay", v));
 
         body.add("[accent]Система Анти-АФК").left().padTop(10f).padBottom(4f).row();
-        addToggle("Включить Анти-АФК (защита от кика за простой)", ArfSettings.antiAfk, v -> ArfSettings.antiAfk = v);
+        addToggle("Включить Анти-АФК (плавное смещение персонажа без стрельбы)", ArfSettings.antiAfk, v -> ArfSettings.antiAfk = v);
         addSlider("Порог простоя Анти-АФК (сек)", ArfSettings.antiAfkSeconds(), 15, 180, 5, v -> ArfSettings.put("anti-afk-sec", v));
-        body.table(afkRow -> {
-            afkRow.add("Действие Анти-АФК:").left().padRight(8f);
-            String[] names = {"Движение + выстрел", "Только движение", "Только выстрел"};
-            for (int m = 0; m < names.length; m++) {
-                final int modeVal = m;
-                afkRow.button(names[m], Styles.togglet, () -> ArfSettings.put("anti-afk-mode", modeVal))
-                    .checked(b -> ArfSettings.antiAfkMode() == modeVal).height(32f).padRight(4f);
-            }
-        }).left().padBottom(6f).row();
+        addSlider("Дистанция смещения Анти-АФК (тайлы)", ArfSettings.antiAfkStepTiles(), 1, 6, 1, v -> ArfSettings.put("anti-afk-step", v));
 
         body.add("[accent]Умная автострельба").left().padTop(10f).padBottom(4f).row();
         addToggle("Включить автострельбу (Space+ЛКМ = захват цели)", ArfSettings.autoShoot, v -> ArfSettings.autoShoot = v);

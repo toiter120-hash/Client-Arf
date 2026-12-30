@@ -26,6 +26,7 @@ import clientarf.ui.ArfChatCoordsHud;
 import clientarf.ui.ArfCommandDialog;
 import clientarf.ui.ArfCoreItemsHud;
 import clientarf.ui.ArfFindDialog;
+import clientarf.ui.ArfGhostCostHud;
 import clientarf.ui.ArfHudPanel;
 import clientarf.ui.ArfLogicToolsDialog;
 import clientarf.ui.ArfMapInfoDialog;
@@ -59,6 +60,7 @@ public class ClientArfMod extends Mod {
     private ArfProductionAnalyzer prodAnalyzer;
     private ArfQuickSchemHud quickSchemHud;
     private ArfUnitHoverHud unitHoverHud;
+    private ArfGhostCostHud ghostCostHud;
 
     private ArfKeybinds.Actions keyActions;
 
@@ -122,6 +124,7 @@ public class ClientArfMod extends Mod {
         prodAnalyzer = new ArfProductionAnalyzer();
         quickSchemHud = new ArfQuickSchemHud();
         unitHoverHud = new ArfUnitHoverHud();
+        ghostCostHud = new ArfGhostCostHud();
 
         hudPanel = new ArfHudPanel(
             waveDialog, mapDialog, findDialog, logicDialog,
@@ -136,6 +139,7 @@ public class ClientArfMod extends Mod {
         prodAnalyzer.build(Vars.ui.hudGroup);
         quickSchemHud.build(Vars.ui.hudGroup);
         unitHoverHud.build(Vars.ui.hudGroup);
+        ghostCostHud.build(Vars.ui.hudGroup);
         ArfAutoDrill.build(Vars.ui.hudGroup);
         clientarf.ui.ArfPlayerListEnhancer.build(Vars.ui.hudGroup);
         clientarf.features.ArfAutoRestart.init();
@@ -321,6 +325,7 @@ public class ClientArfMod extends Mod {
         ArfAntiGrief.snapshotWorld();
         if (coreItemsHud != null) coreItemsHud.reset();
         if (prodAnalyzer != null) prodAnalyzer.reset();
+        if (ghostCostHud != null) ghostCostHud.reset();
 
         if (ArfSettings.autoScanAttemOnJoin()) {
             Core.app.post(() -> {
@@ -354,7 +359,7 @@ public class ClientArfMod extends Mod {
     /** Гасит инерцию/скольжение юнита сразу после отпускания клавиш движения. */
     private void updateNoUnitSlide() {
         if (!ArfSettings.noUnitSlide || !Vars.state.isGame() || Vars.state.isPaused()) return;
-        if (ArfAutoPilot.isActive() || ArfCamera.isFreeCamera() || Vars.player == null || Vars.player.dead()) return;
+        if (ArfAutoPilot.isActive() || ArfCamera.isFreeCamera() || ArfAntiAfk.isActive() || Vars.player == null || Vars.player.dead()) return;
 
         mindustry.gen.Unit unit = Vars.player.unit();
         if (unit == null || unit.dead() || unit instanceof mindustry.gen.BlockUnitUnit) return;

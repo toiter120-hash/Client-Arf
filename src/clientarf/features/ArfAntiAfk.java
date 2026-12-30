@@ -12,23 +12,27 @@ import mindustry.Vars;
 import mindustry.gen.BlockUnitUnit;
 import mindustry.gen.Unit;
 import mindustry.input.Binding;
+import mindustry.world.Tile;
 
 /**
  * Система Анти-АФК:
- * отслеживает простой игрока (по умолчанию 50 секунд) и аккуратно выполняет короткое
- * движение (шаг туда-обратно) и/или выстрел в сторону, чтобы сервер не вешал статус АФК.
+ * отслеживает простой игрока (по умолчанию 50 секунд) и аккуратно сдвигает персонажа
+ * в свободную сторону и обратно — полностью БЕЗ стрельбы, чтобы сервер не вешал статус АФК.
  */
 public final class ArfAntiAfk {
     private static float idleSeconds = 0f;
     private static float lastUnitX = Float.NaN;
     private static float lastUnitY = Float.NaN;
 
-    private static float pulseTicks = 0f;
-    private static float pulseAngle = 0f;
     private static boolean pulseActive = false;
-    private static boolean startedShooting = false;
+    private static boolean returning = false;
+    private static float phaseTicks = 0f;
+    private static float pulseAngle = 0f;
+    private static float originX = 0f;
+    private static float originY = 0f;
+    private static float targetDist = 16f;
 
-    private static final float TOTAL_PULSE_TICKS = 28f;
+    private static final float MAX_PHASE_TICKS = 40f;
 
     private ArfAntiAfk() {}
 
@@ -36,12 +40,13 @@ public final class ArfAntiAfk {
         idleSeconds = 0f;
         lastUnitX = Float.NaN;
         lastUnitY = Float.NaN;
-        pulseTicks = 0f;
         pulseActive = false;
-        if (startedShooting && Vars.player != null) {
-            Vars.player.shooting = false;
-        }
-        startedShooting = false;
+        returning = false;
+        phaseTicks = 0f;
+    }
+
+    public static boolean isActive() {
+        return pulseActive;
     }
 
     public static float getIdleSeconds() {
@@ -50,26 +55,26 @@ public final class ArfAntiAfk {
 
     public static void update() {
         if (!ArfSettings.antiAfk || !Vars.state.isGame() || Vars.state.isPaused()) {
-            if (pulseActive) finishPulse();
+            if (pulseActive) finishPulse(null);
             idleSeconds = 0f;
             return;
         }
         if (Vars.player == null || Vars.player.dead()) {
-            if (pulseActive) finishPulse();
+            if (pulseActive) finishPulse(null);
             idleSeconds = 0f;
             return;
         }
 
         Unit unit = Vars.player.unit();
         if (unit == null || unit.dead() || unit instanceof BlockUnitUnit) {
-            if (pulseActive) finishPulse();
+            if (pulseActive) finishPulse(null);
             idleSeconds = 0f;
             return;
         }
 
         // Если активен автопилот или свободная камера — игрок не АФК
         if (ArfAutoPilot.isActive() || ArfCamera.isFreeCamera()) {
-            if (pulseActive) finishPulse();
+            if (pulseActive) finishPulse(unit);
             idleSeconds = 0f;
             lastUnitX = unit.x;
             lastUnitY = unit.y;
@@ -93,14 +98,14 @@ public final class ArfAntiAfk {
         }
 
         if (playerInput) {
-            if (pulseActive) finishPulse();
+            if (pulseActive) finishPulse(null);
             idleSeconds = 0f;
             lastUnitX = unit.x;
             lastUnitY = unit.y;
             return;
         }
 
-        // Если сейчас выполняется короткий импульс Анти-АФК
+        // Если сейчас выполняется плавное смещение Анти-АФК
         if (pulseActive) {
             runPulse(unit);
             return;
@@ -128,64 +133,84 @@ public final class ArfAntiAfk {
 
     private static void startPulse(Unit unit) {
         pulseActive = true;
-        pulseTicks = 0f;
-        pulseAngle = (pulseAngle + 110f + Mathf.random(-25f, 25f)) % 360f;
+        returning = false;
+        phaseTicks = 0f;
+        originX = unit.x;
+        originY = unit.y;
+        targetDist = Math.max(10f, ArfSettings.antiAfkStepTiles() * Vars.tilesize);
+        pulseAngle = pickClearDirection(unit, (pulseAngle + 115f + Mathf.random(-20f, 20f)) % 360f);
         idleSeconds = 0f;
-        startedShooting = false;
-        ArfUtils.toast("[#7dd3fc]Анти-АФК: [lightgray]имитация активности");
+        ArfUtils.toast("[#7dd3fc]Анти-АФК: [lightgray]смещение юнита");
+    }
+
+    /** Подбирает свободное направление без стен (для наземных юнитов) и в пределах карты. */
+    private static float pickClearDirection(Unit unit, float baseDeg) {
+        boolean flying = unit.isFlying();
+        for (int i = 0; i < 8; i++) {
+            float deg = (baseDeg + i * 45f) % 360f;
+            if (isDirectionClear(unit, deg, flying)) {
+                return deg;
+            }
+        }
+        return baseDeg;
+    }
+
+    private static boolean isDirectionClear(Unit unit, float deg, boolean flying) {
+        if (Vars.world == null) return true;
+        float cos = Mathf.cosDeg(deg);
+        float sin = Mathf.sinDeg(deg);
+        int steps = Math.max(2, ArfSettings.antiAfkStepTiles() + 1);
+        for (int s = 1; s <= steps; s++) {
+            float wx = unit.x + cos * (s * Vars.tilesize);
+            float wy = unit.y + sin * (s * Vars.tilesize);
+            int tx = Mathf.round(wx / Vars.tilesize);
+            int ty = Mathf.round(wy / Vars.tilesize);
+            if (tx < 1 || ty < 1 || tx >= Vars.world.width() - 1 || ty >= Vars.world.height() - 1) {
+                return false;
+            }
+            if (!flying) {
+                Tile t = Vars.world.tile(tx, ty);
+                if (t == null || t.solid()) return false;
+            }
+        }
+        return true;
     }
 
     private static void runPulse(Unit unit) {
-        pulseTicks += Time.delta;
-        int mode = ArfSettings.antiAfkMode(); // 0=движение+выстрел, 1=движение, 2=выстрел
-        boolean doMove = (mode == 0 || mode == 1);
-        boolean doShoot = (mode == 0 || mode == 2);
+        phaseTicks += Time.delta;
+        float spd = Math.max(0.6f, unit.speed() * 0.72f);
 
-        if (doMove) {
-            float half = TOTAL_PULSE_TICKS * 0.5f;
-            float moveAngle = pulseTicks < half ? pulseAngle : (pulseAngle + 180f);
-            float spd = Math.max(0.5f, unit.speed() * 0.55f);
-            Tmp.v1.trns(moveAngle, spd);
+        if (!returning) {
+            // Фаза 1: плавный шаг в выбранную свободную сторону
+            Tmp.v1.trns(pulseAngle, spd);
+            unit.moveAt(Tmp.v1);
+            float moved = Mathf.dst(originX, originY, unit.x, unit.y);
+            if (moved >= targetDist || phaseTicks >= MAX_PHASE_TICKS) {
+                returning = true;
+                phaseTicks = 0f;
+            }
+        } else {
+            // Фаза 2: плавное возвращение на исходную точку
+            float dx = originX - unit.x;
+            float dy = originY - unit.y;
+            float dist = Mathf.len(dx, dy);
+            if (dist <= 3f || phaseTicks >= MAX_PHASE_TICKS) {
+                finishPulse(unit);
+                lastUnitX = unit.x;
+                lastUnitY = unit.y;
+                return;
+            }
+            Tmp.v1.set(dx, dy).nor().scl(Math.min(spd, Math.max(0.4f, dist * 0.35f)));
             unit.moveAt(Tmp.v1);
         }
-
-        if (doShoot) {
-            float aimDist = Math.max(80f, unit.range() * 0.5f);
-            float ax = unit.x + AnglesCos(pulseAngle) * aimDist;
-            float ay = unit.y + AnglesSin(pulseAngle) * aimDist;
-            Vars.player.mouseX = ax;
-            Vars.player.mouseY = ay;
-            unit.aim(ax, ay);
-            if (pulseTicks >= 4f && pulseTicks <= 12f) {
-                Vars.player.shooting = true;
-                startedShooting = true;
-            } else if (startedShooting) {
-                Vars.player.shooting = false;
-                startedShooting = false;
-            }
-        }
-
-        if (pulseTicks >= TOTAL_PULSE_TICKS) {
-            finishPulse();
-            lastUnitX = unit.x;
-            lastUnitY = unit.y;
-        }
     }
 
-    private static void finishPulse() {
+    private static void finishPulse(Unit unit) {
         pulseActive = false;
-        pulseTicks = 0f;
-        if (startedShooting && Vars.player != null) {
-            Vars.player.shooting = false;
+        returning = false;
+        phaseTicks = 0f;
+        if (unit != null && !unit.dead()) {
+            unit.vel.setZero();
         }
-        startedShooting = false;
-    }
-
-    private static float AnglesCos(float deg) {
-        return Mathf.cosDeg(deg);
-    }
-
-    private static float AnglesSin(float deg) {
-        return Mathf.sinDeg(deg);
     }
 }

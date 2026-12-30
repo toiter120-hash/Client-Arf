@@ -29,6 +29,7 @@ public final class ArfSettings {
     public static boolean showDeathMarkers = false;
     public static boolean showBaseAlerts = true;
     public static boolean showCoreHud = true;
+    public static boolean showGhostCostHud = false;
     public static boolean showTransportScan = true;
     public static boolean showQuickSchems = false;
 
@@ -63,6 +64,7 @@ public final class ArfSettings {
         showDeathMarkers = getBool("show-deaths", false);
         showBaseAlerts = getBool("base-alerts", true);
         showCoreHud = getBool("show-core-hud", true);
+        showGhostCostHud = getBool("show-ghost-cost-hud", false);
         showTransportScan = getBool("show-transport-scan", true);
         showQuickSchems = getBool("show-quick-schems", false);
 
@@ -99,6 +101,7 @@ public final class ArfSettings {
         put("show-deaths", showDeathMarkers);
         put("base-alerts", showBaseAlerts);
         put("show-core-hud", showCoreHud);
+        put("show-ghost-cost-hud", showGhostCostHud);
         put("show-transport-scan", showTransportScan);
         put("show-quick-schems", showQuickSchems);
         put("auto-transfer", autoTransfer);
@@ -165,9 +168,9 @@ public final class ArfSettings {
     public static boolean transferOnlySelected() { return getBool("transfer-only-selected", false); }
     public static boolean transferTowerDefense() { return getBool("transfer-td-mode", false); }
 
-    // Anti-AFK settings
+    // Anti-AFK settings (только плавное смещение без стрельбы)
     public static int antiAfkSeconds() { return Mathf.clamp(getInt("anti-afk-sec", 50), 15, 180); }
-    public static int antiAfkMode() { return Mathf.clamp(getInt("anti-afk-mode", 0), 0, 2); } // 0=движение+выстрел, 1=движение, 2=выстрел
+    public static int antiAfkStepTiles() { return Mathf.clamp(getInt("anti-afk-step", 2), 1, 6); }
 
     // Auto-shoot settings
     public static int autoShootOverrange() { return Mathf.clamp(getInt("autoshoot-overrange", 0), -50, 50); }
@@ -203,6 +206,7 @@ public final class ArfSettings {
 
         Vars.ui.settings.addCategory(Core.bundle.get("arf.category", "Client-Arf"), Icon.commandRally, t -> {
             t.checkPref(PREFIX + "auto-restart-mods", true, v -> autoRestartOnModChange = v);
+            t.checkPref(PREFIX + "show-ghost-cost-hud", false, v -> showGhostCostHud = v);
             t.checkPref(PREFIX + "show-mass-drivers", true, v -> showMassDrivers = v);
             t.checkPref(PREFIX + "base-alerts", true, v -> showBaseAlerts = v);
             t.checkPref(PREFIX + "enemy-unit-ranges", true);
