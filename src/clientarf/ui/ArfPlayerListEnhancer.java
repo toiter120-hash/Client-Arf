@@ -33,6 +33,9 @@ import mindustry.ui.fragments.PlayerListFragment;
  */
 public final class ArfPlayerListEnhancer {
     private static final String ROW_TAG = "arf-player-row";
+    private static long lastRosterHash = 0L;
+    private static String lastSearchText = "";
+    private static boolean wasVisible = false;
 
     private ArfPlayerListEnhancer() {}
 
@@ -63,9 +66,50 @@ public final class ArfPlayerListEnhancer {
         });
     }
 
-    /** Вызывается каждый кадр: как только PlayerListFragment пересобрал список на Tab, достраивает наши панели. */
-    @SuppressWarnings("unchecked")
+    /**
+     * Вызывается в Trigger.update (ДО Core.scene.act):
+     * Пока состав игроков, команды и поиск не изменились, удерживает 20-тиковый таймер PlayerListFragment,
+     * чтобы ванильный Tab не пересоздавал таблицу 3 раза в секунду (убирает моргание и сброс кнопок).
+     */
     public static void update() {
+        if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.listfrag == null) {
+            wasVisible = false;
+            return;
+        }
+
+        PlayerListFragment lf = Vars.ui.listfrag;
+        try {
+            boolean visible = Reflect.get(lf, "visible");
+            if (!visible) {
+                wasVisible = false;
+                return;
+            }
+
+            long hash = computeRosterHash();
+            TextField searchField = Reflect.get(lf, "search");
+            String searchText = searchField != null ? searchField.getText() : "";
+            boolean alreadyEnhanced = isAlreadyEnhanced(lf.content);
+
+            if (wasVisible && alreadyEnhanced && hash == lastRosterHash && searchText.equals(lastSearchText)) {
+                arc.util.Interval timer = Reflect.get(lf, "timer");
+                if (timer != null) {
+                    timer.reset(0, 0f);
+                }
+            } else {
+                lastRosterHash = hash;
+                lastSearchText = searchText;
+            }
+            wasVisible = true;
+        } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Вызывается в Trigger.uiDrawBegin (ПОСЛЕ Core.scene.act и СТРОГО ДО отрисовки UI):
+     * Если PlayerListFragment только что пересобрал таблицу, синхронно достраивает строки и валидирует
+     * layout до вывода кадра на экран — гарантированно 0 морганий.
+     */
+    @SuppressWarnings("unchecked")
+    public static void onUiDrawBegin() {
         if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.listfrag == null) return;
 
         PlayerListFragment lf = Vars.ui.listfrag;
@@ -75,15 +119,13 @@ public final class ArfPlayerListEnhancer {
         try {
             boolean visible = Reflect.get(lf, "visible");
             if (!visible) return;
+            if (isAlreadyEnhanced(content)) return;
 
             Seq<Player> players = Reflect.get(lf, "players");
             if (players == null || players.isEmpty()) return;
 
             var children = content.getChildren();
             if (children == null || children.isEmpty()) return;
-
-            // Уже достроено после последнего rebuild()?
-            if (ROW_TAG.equals(children.first().name)) return;
 
             int count = Math.min(players.size, children.size);
             for (int i = 0; i < count; i++) {
@@ -97,7 +139,35 @@ public final class ArfPlayerListEnhancer {
 
             content.invalidateHierarchy();
             content.pack();
+            // Синхронно пересчитываем layout контейнера Tab до отрисовки текущего кадра
+            Element cur = content;
+            for (int depth = 0; depth < 5 && cur != null; depth++) {
+                if (cur instanceof arc.scene.ui.layout.WidgetGroup wg) {
+                    wg.validate();
+                }
+                cur = cur.parent;
+            }
         } catch (Throwable ignored) {}
+    }
+
+    private static boolean isAlreadyEnhanced(Table content) {
+        if (content == null) return false;
+        var children = content.getChildren();
+        return children != null && !children.isEmpty() && ROW_TAG.equals(children.first().name);
+    }
+
+    private static long computeRosterHash() {
+        long h = 1469598103934665603L;
+        int n = 0;
+        for (Player p : mindustry.gen.Groups.player) {
+            if (p == null) continue;
+            n++;
+            h = (h ^ p.id) * 1099511628211L;
+            h = (h ^ p.team().id) * 1099511628211L;
+            h = (h ^ (p.admin ? 1 : 0)) * 1099511628211L;
+            if (p.name != null) h = (h ^ p.name.hashCode()) * 1099511628211L;
+        }
+        return h ^ ((long) n << 32);
     }
 
     private static void enhanceRow(Table content, Table rowTable, Player player) {
@@ -114,10 +184,14 @@ public final class ArfPlayerListEnhancer {
             bar.margin(2f, 6f, 2f, 4f);
             bar.left();
 
-            ArfAntiGrief.PlayerStats st = ArfAntiGrief.getPlayerStats(player);
-            String statsLabel = "[lime]+" + st.built + "  [orange]-" + st.broken + "  [sky]*" + st.configured;
-
-            bar.button(statsLabel, Styles.togglet, () -> {
+            // Живые обновляемые счётчики (+построено / -сломано / *изменено) без пересборки таблицы
+            bar.button(b -> {
+                b.left();
+                b.label(() -> {
+                    ArfAntiGrief.PlayerStats st = ArfAntiGrief.getPlayerStats(player);
+                    return "[lime]+" + st.built + "  [orange]-" + st.broken + "  [sky]*" + st.configured;
+                }).left();
+            }, Styles.togglet, () -> {
                 ArfAntiGrief.toggleOverlayPlayerFilter(player);
                 if (Core.input.shift()) {
                     var last = ArfAntiGrief.findLatestActionByPlayer(ArfAntiGrief.normalizeActorKey(player.name));

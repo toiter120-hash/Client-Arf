@@ -97,6 +97,7 @@ public class ClientArfMod extends Mod {
 
         Events.run(EventType.Trigger.update, this::onUpdate);
         Events.run(EventType.Trigger.draw, this::onDraw);
+        Events.run(EventType.Trigger.uiDrawBegin, clientarf.ui.ArfPlayerListEnhancer::onUiDrawBegin);
     }
 
     private void onClientLoad() {
