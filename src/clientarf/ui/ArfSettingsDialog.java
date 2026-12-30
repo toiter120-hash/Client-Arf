@@ -50,7 +50,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Показывать радиус вражеских юнитов", ArfSettings.enemyUnitRanges(), v -> ArfSettings.put("enemy-unit-ranges", v));
         addToggle("Показывать радиус союзных юнитов", ArfSettings.allyUnitRanges(), v -> ArfSettings.put("ally-unit-ranges", v));
         addToggle("Показывать турели сквозь туман войны", ArfSettings.ignoreFogForTurrets(), v -> ArfSettings.put("turrets-ignore-fog", v));
-        addToggle("Радиус ускорителей и щитов", ArfSettings.showOverdrives, v -> ArfSettings.showOverdrives = v);
+        addToggle("Зоны ускорителей MI2", ArfSettings.showOverdrives, v -> ArfSettings.showOverdrives = v);
         addToggle("Зоны хилок и регенераторов MI2 (Alt+E)", ArfSettings.showMenderZones, v -> ArfSettings.showMenderZones = v);
         addToggle("Линии от процессоров к юнитам (Alt+V)", ArfSettings.showLogicUnitLines, v -> ArfSettings.showLogicUnitLines = v);
         addToggle("Анимированные линии массовых драйверов", ArfSettings.showMassDrivers, v -> ArfSettings.showMassDrivers = v);
@@ -133,7 +133,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addHotkey("Alt + L", "Вкл/выкл скан лент и труб при наведении");
         addHotkey("Alt + Z", "Показать / скрыть панель быстрых схем");
         addHotkey("Alt + R", "Вкл/выкл радиус вражеских турелей");
-        addHotkey("Alt + Shift + R", "Вкл/выкл радиус ускорителей и щитов");
+        addHotkey("Alt + Shift + R", "Вкл/выкл зоны ускорителей MI2");
         addHotkey("Alt + Ctrl + R", "Вкл/выкл инверт. радиус турелей");
         addHotkey("Alt + Y", "Вкл/выкл радиус союзных турелей");
         addHotkey("Alt + E", "Вкл/выкл зоны хилок и регенераторов MI2");

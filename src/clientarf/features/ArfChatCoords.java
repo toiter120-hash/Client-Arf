@@ -131,6 +131,54 @@ public final class ArfChatCoords {
         }
     }
 
+    /**
+     * Извлекает первые валидные координаты карты из строки сообщения чата (или null, если их нет).
+     * Используется для прямого клика по строкам игрового чата.
+     */
+    public static arc.math.geom.Point2 extractFirstCoord(String rawMessage) {
+        if (rawMessage == null || Vars.world == null || Vars.world.width() <= 0) return null;
+        String clean = Strings.stripColors(rawMessage).trim();
+        if (clean.isEmpty()) return null;
+
+        String body = stripSenderPrefix(clean);
+        int maxW = Vars.world.width();
+        int maxH = Vars.world.height();
+
+        arc.math.geom.Point2 p = findFirstWithPattern(COORD_BRACKETS, body, maxW, maxH);
+        if (p != null) return p;
+        p = findFirstWithPattern(COORD_XY, body, maxW, maxH);
+        if (p != null) return p;
+        p = findFirstWithPattern(COORD_DELIM, body, maxW, maxH);
+        if (p != null) return p;
+        return findFirstWithPattern(COORD_SPACE, body, maxW, maxH);
+    }
+
+    private static arc.math.geom.Point2 findFirstWithPattern(Pattern pattern, String body, int maxW, int maxH) {
+        Matcher m = pattern.matcher(body);
+        while (m.find()) {
+            try {
+                int x = Integer.parseInt(m.group(1));
+                int y = Integer.parseInt(m.group(2));
+                if (x >= 0 && y >= 0 && x < maxW && y < maxH) {
+                    return new arc.math.geom.Point2(x, y);
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+        return null;
+    }
+
+    private static String stripSenderPrefix(String clean) {
+        String body = clean;
+        int colonIdx = clean.indexOf(':');
+        if (colonIdx > 0 && colonIdx < 36 && colonIdx + 1 < clean.length()) {
+            String before = clean.substring(0, colonIdx).trim();
+            if (!before.equalsIgnoreCase("x")) {
+                body = clean.substring(colonIdx + 1).trim();
+            }
+        }
+        return body;
+    }
+
     /** Разбирает одно сообщение чата и сохраняет найденные валидные координаты карты. */
     public static void scanMessage(String rawMessage) {
         if (rawMessage == null || Vars.world == null || Vars.world.width() <= 0) return;
@@ -141,15 +189,7 @@ public final class ArfChatCoords {
         if (clean.startsWith("[Arf] Камера →")) return;
 
         // Отделяем текст сообщения от имени отправителя (чтобы цифры в нике типа Player120: не путали парсер)
-        String body = clean;
-        int colonIdx = clean.indexOf(':');
-        if (colonIdx > 0 && colonIdx < 36 && colonIdx + 1 < clean.length()) {
-            // Убеждаемся, что перед двоеточием не "x:"
-            String before = clean.substring(0, colonIdx).trim();
-            if (!before.equalsIgnoreCase("x")) {
-                body = clean.substring(colonIdx + 1).trim();
-            }
-        }
+        String body = stripSenderPrefix(clean);
 
         int maxW = Vars.world.width();
         int maxH = Vars.world.height();

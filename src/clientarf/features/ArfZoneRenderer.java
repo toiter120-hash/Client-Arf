@@ -26,13 +26,15 @@ public final class ArfZoneRenderer {
     public static final float LAYER_ENEMY_TURRET = 91.20f;
     public static final float LAYER_INV_TURRET = 91.24f;
     public static final float LAYER_ALLY_TURRET = 91.28f;
-    public static final float LAYER_FORCE_SHIELD = 91.32f;
+
+    public static final int STYLE_TURRET = 0;
+    public static final int STYLE_HEAL = 1;
+    public static final int STYLE_OVERDRIVE = 2;
 
     // Контрастная палитра: ускорители — золотисто-фазовые, хилки/регенераторы — зелёные, турели — отдельными цветами
     public static final Color COLOR_ENEMY_TURRET = Color.valueOf("ff2e55"); // ало-малиновый
     public static final Color COLOR_INV_TURRET = Color.valueOf("a855f7");   // фиолетовый
     public static final Color COLOR_ALLY_TURRET = Color.valueOf("00d4ff");  // бирюзово-голубой
-    public static final Color COLOR_FORCE_SHIELD = Color.valueOf("60a5fa"); // синий
 
     private static ZoneShader shader;
     private static boolean initialized = false;
@@ -59,7 +61,7 @@ public final class ArfZoneRenderer {
     }
 
     /** Подключает шейдерный проход для слоя зон, если на этом кадре на нём были нарисованы фигуры. */
-    public static void applyZonePass(float layer, float fillAlpha, float borderAlpha, boolean shimmer) {
+    public static void applyZonePass(float layer, float fillAlpha, float borderAlpha, int style) {
         if (!hasShader()) return;
         Draw.drawRange(layer, 0.01f,
             () -> Vars.renderer.effectBuffer.begin(Color.clear),
@@ -67,7 +69,7 @@ public final class ArfZoneRenderer {
                 Vars.renderer.effectBuffer.end();
                 shader.fillAlpha = fillAlpha;
                 shader.borderAlpha = borderAlpha;
-                shader.shimmer = shimmer ? 1f : 0f;
+                shader.shimmer = (float) style;
                 Vars.renderer.effectBuffer.blit(shader);
             }
         );

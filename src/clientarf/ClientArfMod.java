@@ -142,7 +142,7 @@ public class ClientArfMod extends Mod {
             public void toggleTurretRanges(boolean ally, boolean inverted, boolean overdrives) {
                 if (overdrives) {
                     ArfSettings.showOverdrives = !ArfSettings.showOverdrives;
-                    ArfUtils.toast("Радиус ускорителей и щитов: " + (ArfSettings.showOverdrives ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+                    ArfUtils.toast("Зоны ускорителей: " + (ArfSettings.showOverdrives ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
                 } else if (ally) {
                     ArfSettings.showAllyTurrets = !ArfSettings.showAllyTurrets;
                     ArfUtils.toast("Радиус союзных турелей: " + (ArfSettings.showAllyTurrets ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));

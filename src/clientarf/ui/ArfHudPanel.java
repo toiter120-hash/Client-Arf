@@ -193,7 +193,7 @@ public class ArfHudPanel {
                 ArfSettings.showAllyTurrets = !ArfSettings.showAllyTurrets;
                 ArfSettings.saveToggles();
             });
-            toggleIcon(row, Icon.upOpen, "Зона ускорителей и щитов (Alt+Shift+R)", () -> ArfSettings.showOverdrives, () -> {
+            toggleIcon(row, Icon.upOpen, "Зоны ускорителей MI2 (Alt+Shift+R)", () -> ArfSettings.showOverdrives, () -> {
                 ArfSettings.showOverdrives = !ArfSettings.showOverdrives;
                 ArfSettings.saveToggles();
             });

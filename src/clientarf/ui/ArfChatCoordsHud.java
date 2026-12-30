@@ -1,22 +1,39 @@
 package clientarf.ui;
 
+import arc.Core;
+import arc.graphics.Color;
+import arc.graphics.g2d.Draw;
+import arc.graphics.g2d.Fill;
+import arc.graphics.g2d.Font;
+import arc.graphics.g2d.GlyphLayout;
+import arc.graphics.g2d.Lines;
+import arc.input.KeyCode;
+import arc.math.geom.Point2;
+import arc.math.geom.Vec2;
+import arc.scene.Element;
 import arc.scene.Group;
 import arc.scene.event.Touchable;
 import arc.scene.ui.TextField;
+import arc.scene.ui.layout.Scl;
 import arc.scene.ui.layout.Table;
 import arc.struct.Seq;
+import arc.util.Align;
+import arc.util.Reflect;
 import arc.util.Strings;
+import arc.util.Tmp;
 import clientarf.core.ArfUtils;
 import clientarf.features.ArfAutoPilot;
 import clientarf.features.ArfChatCoords;
 import mindustry.Vars;
 import mindustry.gen.Icon;
+import mindustry.ui.Fonts;
 import mindustry.ui.Styles;
 import mindustry.ui.dialogs.BaseDialog;
+import mindustry.ui.fragments.ChatFragment;
 
 /**
- * Вертикальный список координат из чата (появляется справа от открытого чата)
- * и отдельное окно со всей историей координат из чата + ручным переходом по X/Y.
+ * 1) Прямой клик по любым строкам с координатами прямо в игровом чате (подсветка + бейдж [→ X, Y], ЛКМ — камера, Shift+ЛКМ — автопилот).
+ * 2) Вертикальный список координат из чата справа от открытого чата + отдельное окно со всей историей и ручным X/Y.
  */
 public class ArfChatCoordsHud {
     private Table listRows;
@@ -71,6 +88,13 @@ public class ArfChatCoordsHud {
     }
 
     public void build(Group parent) {
+        // 1. Интерактивный слой поверх игрового чата — позволяет кликать прямо по строкам с координатами
+        ChatClickOverlay clickOverlay = new ChatClickOverlay();
+        clickOverlay.name = "client-arf-chat-click-overlay";
+        clickOverlay.touchable = Touchable.disabled;
+        parent.addChild(clickOverlay);
+
+        // 2. Список всех координат справа при открытом чате
         parent.fill(root -> {
             root.name = "client-arf-chat-coords";
             root.right().bottom();
@@ -109,6 +133,144 @@ public class ArfChatCoordsHud {
                 }
             });
         });
+    }
+
+    /**
+     * Прозрачный HUD-слой, повторяющий геометрию строк ванильного ChatFragment:
+     * подсвечивает наведённую строку чата с координатами и переводит камеру по прямому клику ЛКМ.
+     */
+    private static class ChatClickOverlay extends Element {
+        private final GlyphLayout measure = new GlyphLayout();
+        private final GlyphLayout badgeLayout = new GlyphLayout();
+        private final Color hlBg = Color.valueOf("38bdf8").a(0.20f);
+        private final Color hlEdge = Color.valueOf("7dd3fc").a(0.95f);
+        private final Color badgeBg = new Color(0.04f, 0.08f, 0.14f, 0.88f);
+
+        private boolean hasHover = false;
+        private float hoverX, hoverY, hoverW, hoverH;
+        private int hoverTileX, hoverTileY;
+        private String hoverPreview = "";
+
+        @Override
+        public void act(float delta) {
+            super.act(delta);
+            hasHover = false;
+
+            if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.chatfrag == null || Core.scene == null) return;
+            if (Core.scene.hasDialog()) return;
+
+            ChatFragment cf = Vars.ui.chatfrag;
+            if (!cf.visible) return;
+
+            hitTestChat(cf);
+
+            if (hasHover && Core.input.keyTap(KeyCode.mouseLeft)) {
+                boolean shift = Core.input.shift();
+                int tx = hoverTileX;
+                int ty = hoverTileY;
+                String prev = hoverPreview;
+                if (cf.shown()) cf.hide();
+                if (shift) {
+                    ArfAutoPilot.goToTile(tx, ty);
+                } else {
+                    ArfChatCoords.jumpTo(tx, ty, prev);
+                }
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private void hitTestChat(ChatFragment cf) {
+            try {
+                Seq<String> messages = Reflect.get(cf, "messages");
+                if (messages == null || messages.isEmpty()) return;
+
+                Font font = Reflect.get(cf, "font");
+                if (font == null) return;
+
+                float offsetx = Reflect.get(cf, "offsetx");
+                float offsety = Reflect.get(cf, "offsety");
+                float chatspace = Reflect.get(cf, "chatspace");
+                float textspacing = Reflect.get(cf, "textspacing");
+                int scrollPos = Reflect.get(cf, "scrollPos");
+                float fadetime = Reflect.get(cf, "fadetime");
+                boolean shown = cf.shown();
+
+                Vec2 mouse = Core.scene.screenToStageCoordinates(Tmp.v1.set(Core.input.mouseX(), Core.input.mouseY()));
+                float mx = mouse.x;
+                float my = mouse.y;
+
+                float maxWidth = Math.min(Core.graphics.getWidth() / 1.5f, Scl.scl(700f));
+                if (mx < offsetx - 2f || mx > offsetx + maxWidth + Scl.scl(20f)) return;
+
+                float theight = offsety + chatspace + cf.getMarginBottom() + Core.scene.marginBottom;
+
+                for (int i = scrollPos; i < messages.size && i < scrollPos + 10 && (i < fadetime || shown); i++) {
+                    String msg = messages.get(i);
+                    if (msg == null) continue;
+
+                    measure.setText(font, msg, Color.white, maxWidth, Align.bottomLeft, true);
+                    theight += measure.height + textspacing;
+                    if (i - scrollPos == 0) {
+                        theight -= textspacing + 1f;
+                    }
+
+                    float rx = offsetx;
+                    float ry = theight - measure.height - 2f;
+                    float rw = Math.min(maxWidth, Math.max(measure.width + Scl.scl(12f), Scl.scl(100f)));
+                    float rh = measure.height + textspacing;
+
+                    if (mx >= rx && mx <= rx + rw && my >= ry && my <= ry + rh) {
+                        Point2 pt = ArfChatCoords.extractFirstCoord(msg);
+                        if (pt != null) {
+                            hasHover = true;
+                            hoverX = rx;
+                            hoverY = ry;
+                            hoverW = rw;
+                            hoverH = rh;
+                            hoverTileX = pt.x;
+                            hoverTileY = pt.y;
+                            String clean = Strings.stripColors(msg).trim();
+                            hoverPreview = clean.length() > 40 ? clean.substring(0, 40) + "..." : clean;
+                        }
+                        return;
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        @Override
+        public void draw() {
+            if (!hasHover) return;
+
+            // Мягкая голубая подсветка наведённой строки чата с координатами
+            Draw.color(hlBg);
+            Fill.crect(hoverX, hoverY, hoverW, hoverH);
+
+            Draw.color(hlEdge);
+            Fill.crect(hoverX, hoverY, Scl.scl(3f), hoverH);
+            Lines.stroke(Scl.scl(1.2f));
+            Lines.line(hoverX, hoverY, hoverX + hoverW, hoverY);
+
+            // Бейдж [→ X, Y] справа от строки
+            String badge = "[#7dd3fc]→ (" + hoverTileX + ", " + hoverTileY + ")";
+            Font font = Fonts.def;
+            badgeLayout.setText(font, badge);
+            float padX = Scl.scl(6f);
+            float bw = badgeLayout.width + padX * 2f;
+            float bh = Math.max(hoverH, badgeLayout.height + Scl.scl(6f));
+            float bx = Math.min(hoverX + hoverW + Scl.scl(4f), Core.scene.getWidth() - bw - Scl.scl(6f));
+            float by = hoverY;
+
+            Draw.color(badgeBg);
+            Fill.crect(bx, by, bw, bh);
+            Draw.color(hlEdge);
+            Lines.stroke(Scl.scl(1f));
+            Lines.rect(bx, by, bw, bh);
+
+            Draw.color();
+            font.draw(badge, bx + padX, by + bh / 2f + badgeLayout.height / 2f);
+            Draw.reset();
+        }
     }
 
     private void rebuildListRows() {

@@ -163,7 +163,7 @@ public final class ArfOverlays {
         drawTransferRing();
 
         if (ArfSettings.showOverdrives) {
-            drawOverdrivesAndShields(bounds);
+            drawOverdrives(bounds);
         }
 
         if (ArfSettings.showMenderZones) {
@@ -300,9 +300,9 @@ public final class ArfOverlays {
         float fillA = Mathf.clamp(opacity * 0.55f, 0.04f, 0.35f);
         float borderA = Mathf.clamp(opacity * 3.0f, 0.45f, 0.95f);
 
-        if (drewEnemy) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_ENEMY_TURRET, fillA, borderA, false);
-        if (drewInv) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_INV_TURRET, fillA * 0.85f, borderA * 0.85f, false);
-        if (drewAlly) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_ALLY_TURRET, fillA * 0.8f, borderA * 0.85f, false);
+        if (drewEnemy) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_ENEMY_TURRET, fillA, borderA, ArfZoneRenderer.STYLE_TURRET);
+        if (drewInv) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_INV_TURRET, fillA * 0.85f, borderA * 0.85f, ArfZoneRenderer.STYLE_TURRET);
+        if (drewAlly) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_ALLY_TURRET, fillA * 0.8f, borderA * 0.85f, ArfZoneRenderer.STYLE_TURRET);
     }
 
     private static void drawPlayerControlledTurretRange() {
@@ -324,10 +324,9 @@ public final class ArfOverlays {
         Draw.reset();
     }
 
-    private static void drawOverdrivesAndShields(Rect bounds) {
+    private static void drawOverdrives(Rect bounds) {
         Seq<Building> buildings = Vars.player.team().data().buildings;
         boolean drewOverdrive = false;
-        boolean drewShield = false;
 
         for (int i = 0; i < buildings.size; i++) {
             Building b = buildings.get(i);
@@ -343,21 +342,15 @@ public final class ArfOverlays {
                     ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_OVERDRIVE, b.x, b.y, range, odColor);
                     drewOverdrive = true;
                 }
-            } else if (b instanceof ForceProjector.ForceBuild fb) {
-                float range = fb.realRadius();
-                if (range > 0f && bounds.overlaps(b.x - range, b.y - range, range * 2f, range * 2f)) {
-                    ArfZoneRenderer.drawZoneCircle(ArfZoneRenderer.LAYER_FORCE_SHIELD, b.x, b.y, range, ArfZoneRenderer.COLOR_FORCE_SHIELD);
-                    drewShield = true;
-                }
             }
         }
 
-        float opacity = ArfSettings.zoneOpacity() / 100f;
-        float fillA = Mathf.clamp(opacity * 0.65f, 0.06f, 0.35f);
-        float borderA = Mathf.clamp(opacity * 3.2f, 0.5f, 0.95f);
-
-        if (drewOverdrive) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_OVERDRIVE, fillA, borderA, true);
-        if (drewShield) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_FORCE_SHIELD, fillA * 0.7f, borderA * 0.8f, false);
+        if (drewOverdrive) {
+            float opacity = ArfSettings.zoneOpacity() / 100f;
+            float fillA = Mathf.clamp(opacity * 0.65f, 0.06f, 0.35f);
+            float borderA = Mathf.clamp(opacity * 3.4f, 0.55f, 0.98f);
+            ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_OVERDRIVE, fillA, borderA, ArfZoneRenderer.STYLE_OVERDRIVE);
+        }
     }
 
     /** Шейдерные зоны MI2 для ремонтных проекторов (MendProjector, круг) и регенераторов Эрекира (RegenProjector, квадрат). */
@@ -398,8 +391,8 @@ public final class ArfOverlays {
         float fillA = Mathf.clamp(opacity * 0.60f, 0.05f, 0.35f);
         float borderA = Mathf.clamp(opacity * 3.1f, 0.48f, 0.95f);
 
-        if (drewMender) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_MENDER, fillA, borderA, true);
-        if (drewRegen) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_REGEN, fillA, borderA, true);
+        if (drewMender) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_MENDER, fillA, borderA, ArfZoneRenderer.STYLE_HEAL);
+        if (drewRegen) ArfZoneRenderer.applyZonePass(ArfZoneRenderer.LAYER_REGEN, fillA, borderA, ArfZoneRenderer.STYLE_HEAL);
     }
 
     /** Цветные линии от логических процессоров к управляемым ими союзным юнитам (LogicAI) с фокусом при наведении. */
