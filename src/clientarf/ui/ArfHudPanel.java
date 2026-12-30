@@ -38,6 +38,7 @@ public class ArfHudPanel {
     private final ArfActionLogDialog logDialog;
     private final ArfCommandDialog cmdDialog;
     private final ArfSettingsDialog settingsDialog;
+    private final ArfChatCoordsHud chatCoordsHud;
 
     private final BaseDialog mineFilterDialog;
 
@@ -53,7 +54,8 @@ public class ArfHudPanel {
         ArfUnitPickerDialog unitDialog,
         ArfActionLogDialog logDialog,
         ArfCommandDialog cmdDialog,
-        ArfSettingsDialog settingsDialog
+        ArfSettingsDialog settingsDialog,
+        ArfChatCoordsHud chatCoordsHud
     ) {
         this.waveDialog = waveDialog;
         this.mapDialog = mapDialog;
@@ -63,6 +65,7 @@ public class ArfHudPanel {
         this.logDialog = logDialog;
         this.cmdDialog = cmdDialog;
         this.settingsDialog = settingsDialog;
+        this.chatCoordsHud = chatCoordsHud;
         this.mineFilterDialog = createMineFilterDialog();
     }
 
@@ -252,13 +255,21 @@ public class ArfHudPanel {
             row.button(Icon.settings, Styles.cleari, settingsDialog::show).size(31f).pad(1f).tooltip("Настройки Client-Arf");
         }).left().padBottom(5f).row();
 
-        // 5. Строка состояния (режим автопилота + переход к тревоге)
+        // 5. Строка состояния (режим автопилота + координаты из чата + переход к тревоге)
         panel.table(status -> {
             status.label(() -> {
                 String ap = ArfAutoPilot.isActive() ? "[accent]" + ArfAutoPilot.getMode().displayName : "[lightgray]Ожидание";
                 int alerts = ArfOverlays.getBaseAlerts().size;
                 return ap + (alerts > 0 ? "  [scarlet]Тревоги: " + alerts : "");
             }).left().growX();
+
+            status.button(Icon.chat, Styles.cleari, () -> {
+                if (Core.input.shift()) {
+                    clientarf.features.ArfChatCoords.jumpToLatest();
+                } else {
+                    chatCoordsHud.showDialog();
+                }
+            }).size(26f).tooltip("Координаты из чата (клик — список, Shift+клик / Alt+G — сразу к последним)");
 
             status.button(Icon.warning, Styles.cleari, () -> {
                 var alerts = ArfOverlays.getBaseAlerts();

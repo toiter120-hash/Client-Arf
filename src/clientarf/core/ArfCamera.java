@@ -74,10 +74,18 @@ public final class ArfCamera {
     public static void update() {
         if (targetPos == null || !Vars.state.isGame()) return;
 
-        // If user moves camera manually via WASD while panning a static point, release lock
-        if (targetPos == staticTarget && Core.camera.position.within(staticTarget, 4f)) {
-            targetPos = null;
-            return;
+        // Если игрок сам начал двигать камеру клавишами во время перелёта — сразу отдаём управление
+        if (targetPos == staticTarget) {
+            if (Core.camera.position.within(staticTarget, 4f)) {
+                targetPos = null;
+                return;
+            }
+            if (!ArfUtils.isTyping()
+                && (Math.abs(Core.input.axis(mindustry.input.Binding.moveX)) > 0.01f
+                    || Math.abs(Core.input.axis(mindustry.input.Binding.moveY)) > 0.01f)) {
+                targetPos = null;
+                return;
+            }
         }
 
         if (followCursor && targetPos instanceof Player p) {

@@ -11,12 +11,14 @@ import clientarf.features.ArfAntiGrief;
 import clientarf.features.ArfAutoPilot;
 import clientarf.features.ArfAutoShoot;
 import clientarf.features.ArfAutoTransfer;
+import clientarf.features.ArfChatCoords;
 import clientarf.features.ArfChatTranslator;
 import clientarf.features.ArfCommands;
 import clientarf.features.ArfMarkers;
 import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPowerFixer;
 import clientarf.ui.ArfActionLogDialog;
+import clientarf.ui.ArfChatCoordsHud;
 import clientarf.ui.ArfCommandDialog;
 import clientarf.ui.ArfCoreItemsHud;
 import clientarf.ui.ArfFindDialog;
@@ -45,6 +47,7 @@ public class ClientArfMod extends Mod {
     private ArfSettingsDialog settingsDialog;
     private ArfHudPanel hudPanel;
     private ArfCoreItemsHud coreItemsHud;
+    private ArfChatCoordsHud chatCoordsHud;
 
     private ArfKeybinds.Actions keyActions;
 
@@ -80,6 +83,7 @@ public class ClientArfMod extends Mod {
         Events.on(EventType.PlayerChatEvent.class, e -> {
             if (e.message == null) return;
             ArfCamera.captureCoordsFromText(e.message);
+            ArfChatCoords.scanMessage(e.message);
             if (e.player != null && e.player != Vars.player) {
                 ArfChatTranslator.handleIncomingChat(e.player.coloredName(), e.message);
             }
@@ -98,15 +102,18 @@ public class ClientArfMod extends Mod {
         logDialog = new ArfActionLogDialog();
         cmdDialog = new ArfCommandDialog();
         settingsDialog = new ArfSettingsDialog();
+        chatCoordsHud = new ArfChatCoordsHud();
 
         hudPanel = new ArfHudPanel(
             waveDialog, mapDialog, findDialog, logicDialog,
-            unitDialog, logDialog, cmdDialog, settingsDialog
+            unitDialog, logDialog, cmdDialog, settingsDialog, chatCoordsHud
         );
         hudPanel.build(Vars.ui.hudGroup);
 
         coreItemsHud = new ArfCoreItemsHud();
         coreItemsHud.build(Vars.ui.hudGroup);
+
+        chatCoordsHud.build(Vars.ui.hudGroup);
 
         ArfSettings.registerVanillaSettings(() -> settingsDialog.show());
 
@@ -202,6 +209,12 @@ public class ClientArfMod extends Mod {
             }
 
             @Override
+            public void jumpChatCoords(boolean previous) {
+                if (previous) ArfChatCoords.jumpToPrevious();
+                else ArfChatCoords.jumpToLatest();
+            }
+
+            @Override
             public void resetCamera() {
                 ArfCamera.reset();
                 ArfUtils.toast("[lightgray]Камера сброшена");
@@ -215,6 +228,7 @@ public class ClientArfMod extends Mod {
         ArfCamera.reset();
         ArfOverlays.clear();
         ArfMarkers.clear();
+        ArfChatCoords.clear();
         ArfAutoTransfer.reset();
         ArfAutoShoot.reset();
         ArfAutoPilot.reset();
@@ -236,6 +250,7 @@ public class ClientArfMod extends Mod {
     private void onUpdate() {
         ArfUtils.updateRateLimit();
         ArfCamera.update();
+        ArfChatCoords.update();
         ArfOverlays.update();
         ArfPowerFixer.update();
         ArfAutoTransfer.update();
@@ -274,6 +289,7 @@ public class ClientArfMod extends Mod {
 
     private void onDraw() {
         ArfOverlays.draw();
+        ArfChatCoords.draw();
         ArfAutoTransfer.draw();
         ArfAutoShoot.draw();
         ArfAutoPilot.draw();

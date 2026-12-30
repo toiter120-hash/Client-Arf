@@ -126,6 +126,8 @@ public class ArfSettingsDialog extends BaseDialog {
         addHotkey("Alt + T", "Вкл/выкл умный автоперенос");
         addHotkey("Alt + Q", "Вкл/выкл умную автострельбу");
         addHotkey("Alt + S", "Вкл/выкл остановку без скольжения юнита");
+        addHotkey("Alt + G", "Камера → последние координаты из чата");
+        addHotkey("Alt + Shift + G", "Камера → предыдущие координаты из чата");
         addHotkey("Space + ЛКМ", "Захватить / сбросить ручную цель автострельбы");
         addHotkey("Alt + X", "Остановить автопилот и сбросить камеру");
         addHotkey("Alt + U", "Открыть быстрый выбор юнита");

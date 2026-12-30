@@ -25,6 +25,7 @@ public final class ArfKeybinds {
         void toggleHistoryOverlay();
         void toggleDeathMarkers();
         void toggleNoSlide();
+        void jumpChatCoords(boolean previous);
         void resetCamera();
     }
 
@@ -66,6 +67,12 @@ public final class ArfKeybinds {
         }
         if (alt && Core.input.keyTap(KeyCode.y)) {
             actions.toggleTurretRanges(true, false, false);
+            return;
+        }
+
+        // Alt + G: Jump camera to latest coordinates from chat (Shift = cycle previous)
+        if (alt && Core.input.keyTap(KeyCode.g)) {
+            actions.jumpChatCoords(shift);
             return;
         }
 
