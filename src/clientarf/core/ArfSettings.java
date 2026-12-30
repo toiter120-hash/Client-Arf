@@ -1,0 +1,179 @@
+package clientarf.core;
+
+import arc.Core;
+import arc.math.Mathf;
+import arc.scene.ui.Dialog;
+import mindustry.Vars;
+import mindustry.gen.Icon;
+import mindustry.ui.dialogs.SettingsMenuDialog;
+
+/**
+ * Persistent settings for Client-Arf stored under the "arf-" namespace in Core.settings.
+ * Also registers a dedicated Client-Arf category inside vanilla Mindustry Settings.
+ */
+public final class ArfSettings {
+    public static final String PREFIX = "arf-";
+
+    // Overlay toggles (runtime + persisted defaults)
+    public static boolean showEnemyTurrets = false;
+    public static boolean showAllyTurrets = false;
+    public static boolean showInvertedTurrets = false;
+    public static boolean showOverdrives = false;
+    public static boolean showMassDrivers = false;
+    public static boolean showSpawnPaths = false;
+    public static boolean showBlockEfficiency = false;
+    public static boolean showUnitBars = false;
+    public static boolean showHistoryOverlay = false;
+    public static boolean showDeathMarkers = false;
+    public static boolean showBaseAlerts = true;
+
+    // Automation toggles
+    public static boolean autoTransfer = false;
+    public static boolean autoShoot = false;
+    public static boolean autoMega = false;
+    public static boolean powerFixerContinuous = false;
+
+    // Panel visibility
+    public static boolean panelVisible = true;
+
+    private ArfSettings() {}
+
+    public static void load() {
+        showEnemyTurrets = getBool("show-enemy-turrets", false);
+        showAllyTurrets = getBool("show-ally-turrets", false);
+        showInvertedTurrets = getBool("show-inv-turrets", false);
+        showOverdrives = getBool("show-overdrives", false);
+        showMassDrivers = getBool("show-mass-drivers", true);
+        showSpawnPaths = getBool("show-spawn-paths", false);
+        showBlockEfficiency = getBool("show-efficiency", false);
+        showUnitBars = getBool("show-unit-bars", false);
+        showHistoryOverlay = getBool("show-history", false);
+        showDeathMarkers = getBool("show-deaths", false);
+        showBaseAlerts = getBool("base-alerts", true);
+
+        autoTransfer = getBool("auto-transfer", false);
+        autoShoot = getBool("auto-shoot", false);
+        autoMega = getBool("auto-mega", false);
+        powerFixerContinuous = getBool("power-fixer-loop", false);
+
+        panelVisible = getBool("panel-visible", true);
+    }
+
+    public static void saveToggles() {
+        put("show-enemy-turrets", showEnemyTurrets);
+        put("show-ally-turrets", showAllyTurrets);
+        put("show-inv-turrets", showInvertedTurrets);
+        put("show-overdrives", showOverdrives);
+        put("show-mass-drivers", showMassDrivers);
+        put("show-spawn-paths", showSpawnPaths);
+        put("show-efficiency", showBlockEfficiency);
+        put("show-unit-bars", showUnitBars);
+        put("show-history", showHistoryOverlay);
+        put("show-deaths", showDeathMarkers);
+        put("base-alerts", showBaseAlerts);
+        put("auto-transfer", autoTransfer);
+        put("auto-shoot", autoShoot);
+        put("auto-mega", autoMega);
+        put("power-fixer-loop", powerFixerContinuous);
+        put("panel-visible", panelVisible);
+    }
+
+    public static boolean getBool(String key, boolean def) {
+        return Core.settings.getBool(PREFIX + key, def);
+    }
+
+    public static int getInt(String key, int def) {
+        return Core.settings.getInt(PREFIX + key, def);
+    }
+
+    public static float getFloat(String key, float def) {
+        return Core.settings.getFloat(PREFIX + key, def);
+    }
+
+    public static String getString(String key, String def) {
+        return Core.settings.getString(PREFIX + key, def);
+    }
+
+    public static void put(String key, Object value) {
+        Core.settings.put(PREFIX + key, value);
+    }
+
+    // Typed getters for frequently read config parameters
+    public static boolean enemyUnitRanges() { return getBool("enemy-unit-ranges", true); }
+    public static boolean allyUnitRanges() { return getBool("ally-unit-ranges", false); }
+    public static boolean ignoreFogForTurrets() { return getBool("turrets-ignore-fog", false); }
+    public static int transferRingOpacity() { return Mathf.clamp(getInt("transfer-ring-opacity", 35), 0, 100); }
+    public static boolean drawAutopilotPath() { return getBool("draw-path", true); }
+    public static boolean smoothCamera() { return getBool("smooth-camera", true); }
+
+    // Auto-transfer settings
+    public static boolean transferFromCores() { return getBool("transfer-from-cores", true); }
+    public static boolean transferFromContainers() { return getBool("transfer-from-containers", true); }
+    public static int transferMinCoreItems() { return getInt("transfer-min-core", 100); }
+    public static int transferDelayTicks() { return Mathf.clamp(getInt("transfer-delay", 45), 10, 180); }
+    public static int transferMinAmount() { return Mathf.clamp(getInt("transfer-min-amount", 5), 1, 100); }
+    public static boolean transferDebug() { return getBool("transfer-debug", false); }
+
+    // Auto-shoot settings
+    public static int autoShootOverrange() { return Mathf.clamp(getInt("autoshoot-overrange", 0), -50, 50); }
+    public static boolean autoShootIgnoreUnits() { return getBool("autoshoot-ignore-units", false); }
+    public static boolean autoShootIgnoreHeal() { return getBool("autoshoot-ignore-heal", false); }
+    public static boolean autoShootIgnoreBlocks() { return getBool("autoshoot-ignore-blocks", false); }
+    public static boolean autoShootShowAim() { return getBool("autoshoot-show-aim", true); }
+
+    // Anti-grief & alerts
+    public static boolean griefChatAlerts() { return getBool("grief-chat-alerts", true); }
+    public static boolean autoScanAttemOnJoin() { return getBool("auto-scan-attem", false); }
+    public static int baseAlertDurationSec() { return Mathf.clamp(getInt("base-alert-sec", 12), 3, 60); }
+
+    // Chat translator
+    public static boolean translateIncoming() { return getBool("chat-trans-in", false); }
+    public static String translateTargetLang() { return getString("chat-trans-lang", "ru"); }
+
+    // Command prefix
+    public static String commandPrefix() {
+        String p = getString("cmd-prefix", "!");
+        return p == null || p.isEmpty() ? "!" : p;
+    }
+
+    /** Registers Client-Arf settings inside Mindustry's native Settings menu. */
+    public static void registerVanillaSettings(Runnable openFullDialog) {
+        if (Vars.ui == null || Vars.ui.settings == null) return;
+
+        Vars.ui.settings.addCategory(Core.bundle.get("arf.category", "Client-Arf"), Icon.commandRally, t -> {
+            t.checkPref(PREFIX + "show-mass-drivers", true, v -> showMassDrivers = v);
+            t.checkPref(PREFIX + "base-alerts", true, v -> showBaseAlerts = v);
+            t.checkPref(PREFIX + "enemy-unit-ranges", true);
+            t.checkPref(PREFIX + "ally-unit-ranges", false);
+            t.checkPref(PREFIX + "turrets-ignore-fog", false);
+            t.sliderPref(PREFIX + "transfer-ring-opacity", 35, 0, 100, 5, v -> v + "%");
+            t.checkPref(PREFIX + "draw-path", true);
+            t.checkPref(PREFIX + "smooth-camera", true);
+
+            t.checkPref(PREFIX + "auto-transfer", false, v -> autoTransfer = v);
+            t.checkPref(PREFIX + "transfer-from-cores", true);
+            t.checkPref(PREFIX + "transfer-from-containers", true);
+            t.sliderPref(PREFIX + "transfer-min-core", 100, 0, 1000, 50, String::valueOf);
+            t.sliderPref(PREFIX + "transfer-delay", 45, 10, 120, 5, v -> v + "t");
+
+            t.checkPref(PREFIX + "auto-shoot", false, v -> autoShoot = v);
+            t.sliderPref(PREFIX + "autoshoot-overrange", 0, -30, 30, 5, v -> (v >= 0 ? "+" : "") + v + "%");
+            t.checkPref(PREFIX + "autoshoot-show-aim", true);
+
+            t.checkPref(PREFIX + "grief-chat-alerts", true);
+            t.checkPref(PREFIX + "auto-scan-attem", false);
+            t.checkPref(PREFIX + "chat-trans-in", false);
+
+            t.pref(new SettingsMenuDialog.SettingsTable.Setting(PREFIX + "open-full-settings") {
+                @Override
+                public void add(SettingsMenuDialog.SettingsTable table) {
+                    table.button(Core.bundle.get("arf.settings.open", "Open Client-Arf Settings"), Icon.settings, () -> {
+                        Dialog active = Core.scene.getDialog();
+                        if (active != null) active.hide();
+                        openFullDialog.run();
+                    }).growX().height(48f).padTop(8f).row();
+                }
+            });
+        });
+    }
+}

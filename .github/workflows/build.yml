@@ -1,0 +1,39 @@
+name: Build Client-Arf
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  release:
+    types: [ published ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build-Tools & Platform
+        run: |
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          echo "$ANDROID_HOME/build-tools/34.0.0" >> $GITHUB_PATH
+
+      - name: Build Desktop & Android JAR
+        run: |
+          chmod +x ./gradlew
+          ./gradlew deploy
+
+      - name: Upload Mod JAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Client-Arf
+          path: build/libs/Client-Arf.jar
