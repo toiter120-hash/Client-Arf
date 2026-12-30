@@ -118,6 +118,9 @@ public final class ArfCamera {
         if (freeCamera) {
             freeCamPos.set(worldX, worldY);
         }
+        if (autopilotPanning) {
+            autopilotCamPos.set(worldX, worldY);
+        }
         staticTarget.set(worldX, worldY);
         spectate(staticTarget, false);
     }

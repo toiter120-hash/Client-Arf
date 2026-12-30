@@ -9,7 +9,6 @@ import arc.graphics.g2d.GlyphLayout;
 import arc.graphics.g2d.Lines;
 import arc.input.KeyCode;
 import arc.math.geom.Point2;
-import arc.math.geom.Vec2;
 import arc.scene.Element;
 import arc.scene.Group;
 import arc.scene.event.Touchable;
@@ -20,7 +19,6 @@ import arc.struct.Seq;
 import arc.util.Align;
 import arc.util.Reflect;
 import arc.util.Strings;
-import arc.util.Tmp;
 import clientarf.core.ArfUtils;
 import clientarf.features.ArfAutoPilot;
 import clientarf.features.ArfChatCoords;
@@ -88,12 +86,17 @@ public class ArfChatCoordsHud {
     }
 
     public void build(Group parent) {
-        // 1. Интерактивный слой поверх игрового чата — позволяет кликать прямо по строкам с координатами
+        // 1. Интерактивный слой ПОВЕРХ игрового чата (в Core.scene.root, поверх ChatFragment) —
+        //    позволяет кликать прямо по строкам с координатами в чате без открытия отдельных окон!
         ChatClickOverlay clickOverlay = new ChatClickOverlay();
         clickOverlay.name = "client-arf-chat-click-overlay";
         clickOverlay.setFillParent(true);
-        clickOverlay.touchable = Touchable.disabled;
-        parent.addChild(clickOverlay);
+        clickOverlay.touchable = Touchable.enabled;
+        if (Core.scene != null) {
+            Core.scene.add(clickOverlay);
+        } else {
+            parent.addChild(clickOverlay);
+        }
 
         // 2. Список всех координат справа при открытом чате
         parent.fill(root -> {
@@ -137,59 +140,127 @@ public class ArfChatCoordsHud {
     }
 
     /**
-     * Прозрачный HUD-слой, повторяющий геометрию строк ванильного ChatFragment:
-     * подсвечивает наведённую строку чата с координатами и переводит камеру по прямому клику ЛКМ.
+     * Прозрачный интерактивный слой поверх ванильного ChatFragment:
+     * - перехватывает hit() и touchDown() ТОЛЬКО над строками чата с координатами;
+     * - меняет курсор на руку и подсвечивает строку + бейдж [→ X, Y];
+     * - по ЛКМ сразу переносит камеру на координаты (по Shift+ЛКМ — автопилот) и поглощает клик.
      */
     private static class ChatClickOverlay extends Element {
+        private static class HitLine {
+            float x, y, w, h;
+            int tileX, tileY;
+            String preview;
+        }
+
         private final GlyphLayout measure = new GlyphLayout();
         private final GlyphLayout badgeLayout = new GlyphLayout();
-        private final Color hlBg = Color.valueOf("38bdf8").a(0.24f);
-        private final Color hlEdge = Color.valueOf("7dd3fc").a(0.95f);
-        private final Color badgeBg = new Color(0.04f, 0.08f, 0.14f, 0.90f);
+        private final HitLine tmpHit = new HitLine();
+        private final Color hlBg = Color.valueOf("38bdf8").a(0.28f);
+        private final Color hlEdge = Color.valueOf("7dd3fc").a(0.98f);
+        private final Color badgeBg = new Color(0.04f, 0.08f, 0.14f, 0.92f);
 
         private boolean hasHover = false;
+        private boolean cursorHand = false;
         private float hoverX, hoverY, hoverW, hoverH;
         private int hoverTileX, hoverTileY;
-        private String hoverPreview = "";
+
+        ChatClickOverlay() {
+            addListener(new arc.scene.event.InputListener() {
+                @Override
+                public boolean touchDown(arc.scene.event.InputEvent event, float x, float y, int pointer, KeyCode button) {
+                    if (button != KeyCode.mouseLeft) return false;
+                    HitLine hit = hitTestAt(x, y);
+                    if (hit == null) return false;
+
+                    event.stop();
+                    boolean shift = Core.input.shift();
+                    int tx = hit.tileX;
+                    int ty = hit.tileY;
+                    String prev = hit.preview;
+
+                    if (Vars.ui != null && Vars.ui.chatfrag != null && Vars.ui.chatfrag.shown()) {
+                        Vars.ui.chatfrag.hide();
+                    }
+                    if (cursorHand) {
+                        Core.graphics.restoreCursor();
+                        cursorHand = false;
+                    }
+                    hasHover = false;
+
+                    if (shift) {
+                        ArfAutoPilot.goToTile(tx, ty);
+                    } else {
+                        ArfChatCoords.jumpTo(tx, ty, prev);
+                    }
+                    return true;
+                }
+            });
+        }
+
+        @Override
+        public Element hit(float x, float y, boolean touchable) {
+            if (touchable && this.touchable != Touchable.enabled) return null;
+            return hitTestAt(x, y) != null ? this : null;
+        }
 
         @Override
         public void act(float delta) {
             super.act(delta);
             hasHover = false;
 
-            if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.chatfrag == null || Core.scene == null) return;
-            if (Core.scene.hasDialog()) return;
+            if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.chatfrag == null || Core.scene == null || Core.scene.hasDialog()) {
+                clearCursor();
+                return;
+            }
 
-            ChatFragment cf = Vars.ui.chatfrag;
-            if (!cf.visible) return;
-
-            hitTestChat(cf);
-
-            if (hasHover) {
+            if (Vars.ui.chatfrag.visible && Vars.ui.chatfrag.parent == parent && getZIndex() < Vars.ui.chatfrag.getZIndex()) {
                 toFront();
-                if (Core.input.keyTap(KeyCode.mouseLeft)) {
-                    boolean shift = Core.input.shift();
-                    int tx = hoverTileX;
-                    int ty = hoverTileY;
-                    String prev = hoverPreview;
-                    if (cf.shown()) cf.hide();
-                    if (shift) {
-                        ArfAutoPilot.goToTile(tx, ty);
-                    } else {
-                        ArfChatCoords.jumpTo(tx, ty, prev);
-                    }
+            }
+
+            float scaleX = Core.scene.getWidth() / Math.max(1f, (float) Core.graphics.getWidth());
+            float scaleY = Core.scene.getHeight() / Math.max(1f, (float) Core.graphics.getHeight());
+            float mx = Core.input.mouseX() * scaleX;
+            float my = Core.input.mouseY() * scaleY;
+
+            HitLine hit = hitTestAt(mx, my);
+            if (hit != null) {
+                hasHover = true;
+                hoverX = hit.x;
+                hoverY = hit.y;
+                hoverW = hit.w;
+                hoverH = hit.h;
+                hoverTileX = hit.tileX;
+                hoverTileY = hit.tileY;
+                if (!cursorHand) {
+                    Core.graphics.cursor(arc.Graphics.Cursor.SystemCursor.hand);
+                    cursorHand = true;
                 }
+            } else {
+                clearCursor();
+            }
+        }
+
+        private void clearCursor() {
+            if (cursorHand) {
+                Core.graphics.restoreCursor();
+                cursorHand = false;
             }
         }
 
         @SuppressWarnings("unchecked")
-        private void hitTestChat(ChatFragment cf) {
+        private HitLine hitTestAt(float mx, float my) {
+            if (!Vars.state.isGame() || Vars.ui == null || Vars.ui.chatfrag == null || Core.scene == null) return null;
+            if (Core.scene.hasDialog()) return null;
+
+            ChatFragment cf = Vars.ui.chatfrag;
+            if (!cf.visible) return null;
+
             try {
                 Seq<String> messages = Reflect.get(cf, "messages");
-                if (messages == null || messages.isEmpty()) return;
+                if (messages == null || messages.isEmpty()) return null;
 
                 Font font = Reflect.get(cf, "font");
-                if (font == null) return;
+                if (font == null) return null;
 
                 float offsetx = Reflect.get(cf, "offsetx");
                 float offsety = Reflect.get(cf, "offsety");
@@ -199,16 +270,9 @@ public class ArfChatCoordsHud {
                 float fadetime = Reflect.get(cf, "fadetime");
                 boolean shown = cf.shown();
 
-                // Core.input.mouseX/mouseY в Arc УЖЕ идут снизу вверх (0..width, 0..height),
-                // совпадая с системой координат ChatFragment.draw() — без переворота Y!
-                float scaleX = Core.scene.getWidth() / Math.max(1f, (float) Core.graphics.getWidth());
-                float scaleY = Core.scene.getHeight() / Math.max(1f, (float) Core.graphics.getHeight());
-                float mx = Core.input.mouseX() * scaleX;
-                float my = Core.input.mouseY() * scaleY;
-
                 float maxWidth = Math.min(Core.graphics.getWidth() / 1.5f, Scl.scl(700f));
                 float barMaxW = maxWidth + Scl.scl(4f);
-                if (mx < offsetx - Scl.scl(4f) || mx > offsetx + barMaxW + Scl.scl(10f)) return;
+                if (mx < offsetx - Scl.scl(4f) || mx > offsetx + barMaxW + Scl.scl(10f)) return null;
 
                 float theight = offsety + chatspace + cf.getMarginBottom() + Core.scene.marginBottom;
 
@@ -224,33 +288,36 @@ public class ArfChatCoordsHud {
 
                     float rx = offsetx;
                     float ry = theight - measure.height - 2f;
-                    float rw = Math.min(barMaxW, Math.max(measure.width + Scl.scl(28f), Scl.scl(180f)));
+                    float rw = shown
+                        ? barMaxW
+                        : Math.min(barMaxW, Math.max(measure.width + Scl.scl(40f), Scl.scl(200f)));
                     float rh = measure.height + textspacing;
 
                     if (mx >= rx && mx <= rx + rw && my >= ry && my <= ry + rh) {
                         Point2 pt = ArfChatCoords.extractFirstCoord(msg);
                         if (pt != null) {
-                            hasHover = true;
-                            hoverX = rx;
-                            hoverY = ry;
-                            hoverW = rw;
-                            hoverH = rh;
-                            hoverTileX = pt.x;
-                            hoverTileY = pt.y;
+                            tmpHit.x = rx;
+                            tmpHit.y = ry;
+                            tmpHit.w = rw;
+                            tmpHit.h = rh;
+                            tmpHit.tileX = pt.x;
+                            tmpHit.tileY = pt.y;
                             String clean = Strings.stripColors(msg).trim();
-                            hoverPreview = clean.length() > 40 ? clean.substring(0, 40) + "..." : clean;
+                            tmpHit.preview = clean.length() > 40 ? clean.substring(0, 40) + "..." : clean;
+                            return tmpHit;
                         }
-                        return;
+                        return null;
                     }
                 }
             } catch (Throwable ignored) {}
+            return null;
         }
 
         @Override
         public void draw() {
             if (!hasHover) return;
 
-            // Мягкая голубая подсветка наведённой строки чата с координатами
+            // Яркая голубая подсветка наведённой строки чата с координатами поверх ChatFragment
             Draw.color(hlBg);
             Fill.crect(hoverX, hoverY, hoverW, hoverH);
 

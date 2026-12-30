@@ -144,13 +144,28 @@ public final class ArfChatCoords {
         int maxW = Vars.world.width();
         int maxH = Vars.world.height();
 
+        // Сначала ищем явные скобки (x, y) / [x, y] и x:.. y:.. — сначала после префикса, затем по всей строке
         arc.math.geom.Point2 p = findFirstWithPattern(COORD_BRACKETS, body, maxW, maxH);
         if (p != null) return p;
+        if (!body.equals(clean)) {
+            p = findFirstWithPattern(COORD_BRACKETS, clean, maxW, maxH);
+            if (p != null) return p;
+        }
         p = findFirstWithPattern(COORD_XY, body, maxW, maxH);
         if (p != null) return p;
+        if (!body.equals(clean)) {
+            p = findFirstWithPattern(COORD_XY, clean, maxW, maxH);
+            if (p != null) return p;
+        }
         p = findFirstWithPattern(COORD_DELIM, body, maxW, maxH);
         if (p != null) return p;
-        return findFirstWithPattern(COORD_SPACE, body, maxW, maxH);
+        p = findFirstWithPattern(COORD_SPACE, body, maxW, maxH);
+        if (p != null) return p;
+        if (!body.equals(clean)) {
+            p = findFirstWithPattern(COORD_DELIM, clean, maxW, maxH);
+            if (p != null) return p;
+        }
+        return null;
     }
 
     private static arc.math.geom.Point2 findFirstWithPattern(Pattern pattern, String body, int maxW, int maxH) {
@@ -196,12 +211,21 @@ public final class ArfChatCoords {
         boolean matched = false;
 
         matched |= extractWithPattern(COORD_BRACKETS, body, clean, maxW, maxH);
+        if (!matched && !body.equals(clean)) {
+            matched |= extractWithPattern(COORD_BRACKETS, clean, clean, maxW, maxH);
+        }
         matched |= extractWithPattern(COORD_XY, body, clean, maxW, maxH);
+        if (!matched && !body.equals(clean)) {
+            matched |= extractWithPattern(COORD_XY, clean, clean, maxW, maxH);
+        }
         if (!matched) {
             matched |= extractWithPattern(COORD_DELIM, body, clean, maxW, maxH);
         }
         if (!matched) {
-            extractWithPattern(COORD_SPACE, body, clean, maxW, maxH);
+            matched |= extractWithPattern(COORD_SPACE, body, clean, maxW, maxH);
+        }
+        if (!matched && !body.equals(clean)) {
+            extractWithPattern(COORD_DELIM, clean, clean, maxW, maxH);
         }
     }
 
