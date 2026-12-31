@@ -16,6 +16,7 @@ import clientarf.features.ArfAutoTransfer;
 import clientarf.features.ArfChatCoords;
 import clientarf.features.ArfChatTranslator;
 import clientarf.features.ArfCommands;
+import clientarf.features.ArfDirectMove;
 import clientarf.features.ArfMarkers;
 import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPlanKeeper;
@@ -202,6 +203,7 @@ public class ClientArfMod extends Mod {
             @Override
             public void stopAutopilot() {
                 ArfAutoPilot.stop();
+                ArfDirectMove.stop(false);
                 ArfAutoDrill.cancel();
                 ArfAutoTransfer.stopMapPicker();
                 ArfCamera.reset();
@@ -305,6 +307,11 @@ public class ClientArfMod extends Mod {
                 ArfCamera.reset();
                 ArfUtils.toast("[lightgray]Камера сброшена");
             }
+
+            @Override
+            public void directMoveToCursor() {
+                ArfDirectMove.triggerAtCursor();
+            }
         };
 
         Log.info("[Client-Arf] Мод успешно загружен.");
@@ -322,6 +329,7 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.reset();
         ArfAutoShoot.reset();
         ArfAutoPilot.reset();
+        ArfDirectMove.reset();
         ArfAntiAfk.reset();
         ArfPlanKeeper.reset();
         ArfPowerFixer.reset();
@@ -350,6 +358,7 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.update();
         ArfAutoShoot.update();
         ArfAutoPilot.update();
+        ArfDirectMove.update();
         ArfAntiAfk.update();
         ArfPlanKeeper.update();
         ArfAutoDrill.update();
@@ -364,7 +373,7 @@ public class ClientArfMod extends Mod {
     /** Гасит инерцию/скольжение юнита сразу после отпускания клавиш движения. */
     private void updateNoUnitSlide() {
         if (!ArfSettings.noUnitSlide || !Vars.state.isGame() || Vars.state.isPaused()) return;
-        if (ArfAutoPilot.isActive() || ArfCamera.isFreeCamera() || ArfAntiAfk.isActive() || Vars.player == null || Vars.player.dead()) return;
+        if (ArfAutoPilot.isActive() || ArfDirectMove.isActive() || ArfCamera.isFreeCamera() || ArfAntiAfk.isActive() || Vars.player == null || Vars.player.dead()) return;
 
         mindustry.gen.Unit unit = Vars.player.unit();
         if (unit == null || unit.dead() || unit instanceof mindustry.gen.BlockUnitUnit) return;
@@ -395,6 +404,7 @@ public class ClientArfMod extends Mod {
         ArfAutoTransfer.draw();
         ArfAutoShoot.draw();
         ArfAutoPilot.draw();
+        ArfDirectMove.draw();
         ArfAntiGrief.draw();
     }
 }

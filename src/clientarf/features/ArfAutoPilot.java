@@ -174,6 +174,7 @@ public final class ArfAutoPilot {
             updateAutoMega();
         }
 
+        if (ArfDirectMove.isActive()) return;
         if (mode == Mode.NONE || Vars.player.dead()) return;
         Unit unit = Vars.player.unit();
         if (unit == null) return;

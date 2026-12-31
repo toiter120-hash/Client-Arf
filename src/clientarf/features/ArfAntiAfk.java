@@ -72,8 +72,8 @@ public final class ArfAntiAfk {
             return;
         }
 
-        // Если активен автопилот или свободная камера — игрок не АФК
-        if (ArfAutoPilot.isActive() || ArfCamera.isFreeCamera()) {
+        // Если активен автопилот, прямое движение по Z или свободная камера — игрок не АФК
+        if (ArfAutoPilot.isActive() || ArfDirectMove.isActive() || ArfCamera.isFreeCamera()) {
             if (pulseActive) finishPulse(unit);
             idleSeconds = 0f;
             lastUnitX = unit.x;

@@ -190,8 +190,8 @@ public final class ArfCamera {
                 freeCamPos.set(spectatePos);
             }
 
-            // Поведение юнита в свободной камере (если не активен автопилот)
-            if (!autopilotOn && unit != null && !(unit instanceof BlockUnitUnit)) {
+            // Поведение юнита в свободной камере (если не активен автопилот или прямое движение по Z)
+            if (!autopilotOn && !clientarf.features.ArfDirectMove.isActive() && unit != null && !(unit instanceof BlockUnitUnit)) {
                 if (shift) {
                     lockUnitPos = false;
                     float dst = unit.dst(freeCamPos.x, freeCamPos.y);
@@ -222,7 +222,7 @@ public final class ArfCamera {
             if (di != null) {
                 di.movement.setZero();
             }
-            if (unit != null && !(unit instanceof BlockUnitUnit) && hasWasd) {
+            if (!clientarf.features.ArfDirectMove.isActive() && unit != null && !(unit instanceof BlockUnitUnit) && hasWasd) {
                 unit.vel.setZero();
             }
 
@@ -301,9 +301,10 @@ public final class ArfCamera {
             }
             Core.camera.position.set(freeCamPos);
             // Гасим импульс, который DesktopInput.updateMovement() мог дать юниту в этом кадре
-            if (!ArfAutoPilot.isActive() && !shift && unit != null && !(unit instanceof BlockUnitUnit)) {
+            if (!ArfAutoPilot.isActive() && !clientarf.features.ArfDirectMove.isActive() && !shift && unit != null && !(unit instanceof BlockUnitUnit)) {
                 unit.vel.setZero();
             }
+            clientarf.features.ArfDirectMove.onPreDraw();
             return;
         }
 
@@ -313,6 +314,7 @@ public final class ArfCamera {
                 di.movement.setZero();
             }
             Core.camera.position.set(autopilotCamPos);
+            clientarf.features.ArfDirectMove.onPreDraw();
             return;
         }
 
@@ -322,6 +324,8 @@ public final class ArfCamera {
             }
             Core.camera.position.set(spectatePos);
         }
+
+        clientarf.features.ArfDirectMove.onPreDraw();
     }
 
     private static void updateSpectateStep() {

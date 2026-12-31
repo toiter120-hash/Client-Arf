@@ -35,6 +35,7 @@ public final class ArfKeybinds {
         void toggleFreeCamera();
         void toggleMassDrivers();
         void resetCamera();
+        void directMoveToCursor();
     }
 
     private ArfKeybinds() {}
@@ -46,6 +47,12 @@ public final class ArfKeybinds {
         boolean shift = Core.input.shift();
         boolean ctrl = Core.input.ctrl();
         boolean alt = Core.input.alt();
+
+        // Z (без Alt/Ctrl/Shift): прямое движение/поиск пути к курсору (игнорирует автопилоты и блокировки)
+        if (!alt && !ctrl && !shift && Core.input.keyTap(KeyCode.z)) {
+            actions.directMoveToCursor();
+            return;
+        }
 
         // CapsLock: toggle Client-Arf HUD panel (classic FD bind)
         if (Core.input.keyTap(KeyCode.capsLock)) {
