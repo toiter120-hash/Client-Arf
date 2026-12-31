@@ -124,7 +124,8 @@ public final class ArfAntiGrief {
         }
     }
 
-    private static final int MAX_RECORDS = 5000;
+    private static final int MAX_RECORDS = 25000;
+    private static final int MAX_TILE_HISTORY = 120;
     private static final int MAX_DEATHS = 500;
     private static final PlayerStats EMPTY_STATS = new PlayerStats();
 
@@ -141,9 +142,12 @@ public final class ArfAntiGrief {
 
     private static final Seq<ActionRecord> actions = new Seq<>();
     private static final IntMap<ActionRecord> latestByTile = new IntMap<>();
+    private static final IntMap<Seq<ActionRecord>> historyByTile = new IntMap<>();
     private static final IntMap<TileSnapshot> tileBlockCache = new IntMap<>();
     private static final ObjectMap<String, PlayerStats> playerStats = new ObjectMap<>();
     private static final Seq<DeathRecord> deaths = new Seq<>();
+    private static final Seq<ActionRecord> EMPTY_TILE_HISTORY = new Seq<>(0);
+    private static long sessionStartMs = 0L;
 
     // Фильтр оверлея истории по конкретному игроку (выбирается из Tab)
     private static @Nullable String overlayPlayerFilterKey = null;
@@ -157,6 +161,13 @@ public final class ArfAntiGrief {
 
     public static Seq<ActionRecord> getActions() { return actions; }
     public static Seq<DeathRecord> getDeaths() { return deaths; }
+    public static long getSessionStartMs() { return sessionStartMs; }
+
+    /** Возвращает всю историю действий на конкретном тайле (с момента входа на карту/сервер). */
+    public static Seq<ActionRecord> getTileHistory(int tileX, int tileY) {
+        Seq<ActionRecord> list = historyByTile.get(Point2.pack(tileX, tileY));
+        return list != null ? list : EMPTY_TILE_HISTORY;
+    }
 
     public static String normalizeActorKey(@Nullable String rawName) {
         if (rawName == null) return "";
@@ -225,6 +236,14 @@ public final class ArfAntiGrief {
         }
     }
 
+    public static void setOverlayPlayerFilter(String actorKey, String displayName) {
+        if (actorKey == null || actorKey.isEmpty()) return;
+        overlayPlayerFilterKey = actorKey;
+        overlayPlayerFilterDisplay = displayName;
+        ArfSettings.showHistoryOverlay = true;
+        ArfSettings.saveToggles();
+    }
+
     public static void clearOverlayPlayerFilter() {
         overlayPlayerFilterKey = null;
         overlayPlayerFilterDisplay = null;
@@ -258,9 +277,11 @@ public final class ArfAntiGrief {
     public static void clear() {
         actions.clear();
         latestByTile.clear();
+        historyByTile.clear();
         tileBlockCache.clear();
         playerStats.clear();
         deaths.clear();
+        sessionStartMs = Time.millis();
         clearOverlayPlayerFilter();
     }
 
@@ -467,8 +488,32 @@ public final class ArfAntiGrief {
             actions.remove(0);
         }
         actions.add(rec);
-        int key = Point2.pack(rec.tileX, rec.tileY);
-        latestByTile.put(key, rec);
+        int centerKey = Point2.pack(rec.tileX, rec.tileY);
+        latestByTile.put(centerKey, rec);
+
+        // Записываем действие по ВСЕМ тайлам, которые занимает блок (чтобы Alt+ЛКМ по любому углу 2x2/3x3/4x4 показывал историю)
+        int size = rec.block != null ? Math.max(1, rec.block.size) : 1;
+        int offset = -(size - 1) / 2;
+        int maxW = Vars.world != null ? Vars.world.width() : Integer.MAX_VALUE;
+        int maxH = Vars.world != null ? Vars.world.height() : Integer.MAX_VALUE;
+
+        for (int dx = 0; dx < size; dx++) {
+            for (int dy = 0; dy < size; dy++) {
+                int tx = rec.tileX + offset + dx;
+                int ty = rec.tileY + offset + dy;
+                if (tx < 0 || ty < 0 || tx >= maxW || ty >= maxH) continue;
+                int k = Point2.pack(tx, ty);
+                Seq<ActionRecord> list = historyByTile.get(k);
+                if (list == null) {
+                    list = new Seq<>(4);
+                    historyByTile.put(k, list);
+                }
+                if (list.size >= MAX_TILE_HISTORY) {
+                    list.remove(0);
+                }
+                list.add(rec);
+            }
+        }
     }
 
     /** Сканирует все союзные процессоры на шаблоны Attem / грифа. */

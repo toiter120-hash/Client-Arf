@@ -35,6 +35,7 @@ import clientarf.ui.ArfMapInfoDialog;
 import clientarf.ui.ArfProductionAnalyzer;
 import clientarf.ui.ArfQuickSchemHud;
 import clientarf.ui.ArfSettingsDialog;
+import clientarf.ui.ArfTileHistoryHud;
 import clientarf.ui.ArfUnitHoverHud;
 import clientarf.ui.ArfUnitPickerDialog;
 import clientarf.ui.ArfWaveInfoDialog;
@@ -63,6 +64,7 @@ public class ClientArfMod extends Mod {
     private ArfQuickSchemHud quickSchemHud;
     private ArfUnitHoverHud unitHoverHud;
     private ArfGhostCostHud ghostCostHud;
+    private ArfTileHistoryHud tileHistoryHud;
 
     private ArfKeybinds.Actions keyActions;
 
@@ -128,6 +130,7 @@ public class ClientArfMod extends Mod {
         quickSchemHud = new ArfQuickSchemHud();
         unitHoverHud = new ArfUnitHoverHud();
         ghostCostHud = new ArfGhostCostHud();
+        tileHistoryHud = new ArfTileHistoryHud();
 
         hudPanel = new ArfHudPanel(
             waveDialog, mapDialog, findDialog, logicDialog,
@@ -143,6 +146,7 @@ public class ClientArfMod extends Mod {
         quickSchemHud.build(Vars.ui.hudGroup);
         unitHoverHud.build(Vars.ui.hudGroup);
         ghostCostHud.build(Vars.ui.hudGroup);
+        tileHistoryHud.build(Vars.ui.hudGroup);
         ArfAutoDrill.build(Vars.ui.hudGroup);
         clientarf.ui.ArfPlayerListEnhancer.build(Vars.ui.hudGroup);
         clientarf.features.ArfAutoRestart.init();
@@ -338,6 +342,7 @@ public class ClientArfMod extends Mod {
         if (coreItemsHud != null) coreItemsHud.reset();
         if (prodAnalyzer != null) prodAnalyzer.reset();
         if (ghostCostHud != null) ghostCostHud.reset();
+        if (tileHistoryHud != null) tileHistoryHud.reset();
 
         if (ArfSettings.autoScanAttemOnJoin()) {
             Core.app.post(() -> {
@@ -406,5 +411,6 @@ public class ClientArfMod extends Mod {
         ArfAutoPilot.draw();
         ArfDirectMove.draw();
         ArfAntiGrief.draw();
+        if (tileHistoryHud != null) tileHistoryHud.draw();
     }
 }

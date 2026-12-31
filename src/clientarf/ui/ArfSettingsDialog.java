@@ -156,6 +156,7 @@ public class ArfSettingsDialog extends BaseDialog {
 
     private void buildHotkeysTab() {
         addHotkey("CapsLock", "Показать / скрыть HUD-панель Client-Arf");
+        addHotkey("Alt + ЛКМ", "Показать всю историю выбранной координаты (логи с входа + кнопка /history)");
         addHotkey("Z", "Движение в точку курсора (наземный ищет путь A*, воздушный летит напрямую; игнорирует автопилоты)");
         addHotkey("Alt + F", "Свободная камера (юнит стоит; Shift — быстро + юнит летит к камере)");
         addHotkey("Shift + WASD", "Свободный обзор камерой во время Ассиста и автопилота (без дёрганья юнита)");
