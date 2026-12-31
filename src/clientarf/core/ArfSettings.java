@@ -209,8 +209,16 @@ public final class ArfSettings {
     public static boolean transferOnlySelected() { return getBool("transfer-only-selected", false); }
     public static boolean transferTowerDefense() { return getBool("transfer-td-mode", false); }
 
-    // Anti-AFK settings (только плавное смещение без стрельбы)
-    public static int antiAfkSeconds() { return Mathf.clamp(getInt("anti-afk-sec", 50), 15, 180); }
+    // Anti-AFK settings (только плавное смещение без возврата и стрельбы)
+    public static int antiAfkSeconds() {
+        if (!getBool("anti-afk-migrated-45", false)) {
+            if (getInt("anti-afk-sec", 45) == 50) {
+                put("anti-afk-sec", 45);
+            }
+            put("anti-afk-migrated-45", true);
+        }
+        return Mathf.clamp(getInt("anti-afk-sec", 45), 15, 180);
+    }
     public static int antiAfkStepTiles() { return Mathf.clamp(getInt("anti-afk-step", 2), 1, 6); }
 
     // Auto-shoot settings

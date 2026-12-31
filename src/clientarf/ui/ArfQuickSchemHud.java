@@ -98,15 +98,22 @@ public class ArfQuickSchemHud {
                 if (shortLabel.length() > 8) shortLabel = shortLabel.substring(0, 8);
                 final String label = shortLabel;
 
+                final Schematic targetSchem = schem;
                 slotsTable.button(b -> {
-                    b.add("[accent]" + (slot + 1)).row();
-                    b.add("[white]" + label).ellipsis(true).width(58f);
+                    b.label(() -> ArfSchematicHighlighter.canAfford(targetSchem) ? "[accent]" + (slot + 1) : "[scarlet]" + (slot + 1)).row();
+                    b.label(() -> (ArfSchematicHighlighter.canAfford(targetSchem) ? "[white]" : "[scarlet]") + label).ellipsis(true).width(58f);
                 }, Styles.flatt, () -> {
                     if (Core.input.shift()) {
                         openSlotPicker(slot);
                     } else if (Vars.control != null && Vars.control.input != null) {
-                        Vars.control.input.useSchematic(schem);
-                        ArfUtils.toast("[accent]Схема: " + schem.name());
+                        Vars.control.input.useSchematic(targetSchem);
+                        ArfUtils.toast("[accent]Схема: " + targetSchem.name());
+                    }
+                }).update(btn -> {
+                    if (ArfSchematicHighlighter.canAfford(targetSchem)) {
+                        btn.color.set(arc.graphics.Color.white);
+                    } else {
+                        btn.color.set(1f, 0.45f, 0.45f, 1f);
                     }
                 }).size(64f, 42f).pad(2f).tooltip(schem.name() + " (" + schem.width + "x" + schem.height + ")\nЛКМ — взять, Shift+ЛКМ — заменить");
             } else {
@@ -142,10 +149,11 @@ public class ArfQuickSchemHud {
                 if (!q.isEmpty() && !nameClean.contains(q)) continue;
                 shown++;
 
+                boolean affordable = ArfSchematicHighlighter.canAfford(s);
                 list.button(b -> {
                     b.left();
-                    b.add("[white]" + s.name()).left().growX().ellipsis(true);
-                    b.add("[lightgray]" + s.width + "x" + s.height).right().padLeft(8f);
+                    b.add((affordable ? "[white]" : "[scarlet]") + Strings.stripColors(s.name())).left().growX().ellipsis(true);
+                    b.add((affordable ? "[lightgray]" : "[coral]нет рес.  ") + s.width + "x" + s.height).right().padLeft(8f);
                 }, Styles.flatt, () -> {
                     ArfSettings.put("quickschem-" + slot, s.name());
                     rebuildSlots();

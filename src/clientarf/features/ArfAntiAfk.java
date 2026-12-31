@@ -16,8 +16,8 @@ import mindustry.world.Tile;
 
 /**
  * Система Анти-АФК:
- * отслеживает простой игрока (по умолчанию 50 секунд) и аккуратно сдвигает персонажа
- * в свободную сторону и обратно — полностью БЕЗ стрельбы, чтобы сервер не вешал статус АФК.
+ * отслеживает простой игрока (по умолчанию 45 секунд) и аккуратно сдвигает персонажа
+ * в свободную сторону без возврата на прошлое место и без стрельбы, чтобы сервер не вешал статус АФК.
  */
 public final class ArfAntiAfk {
     private static float idleSeconds = 0f;
@@ -25,14 +25,13 @@ public final class ArfAntiAfk {
     private static float lastUnitY = Float.NaN;
 
     private static boolean pulseActive = false;
-    private static boolean returning = false;
     private static float phaseTicks = 0f;
     private static float pulseAngle = 0f;
     private static float originX = 0f;
     private static float originY = 0f;
     private static float targetDist = 16f;
 
-    private static final float MAX_PHASE_TICKS = 40f;
+    private static final float MAX_PHASE_TICKS = 45f;
 
     private ArfAntiAfk() {}
 
@@ -41,7 +40,6 @@ public final class ArfAntiAfk {
         lastUnitX = Float.NaN;
         lastUnitY = Float.NaN;
         pulseActive = false;
-        returning = false;
         phaseTicks = 0f;
     }
 
@@ -133,7 +131,6 @@ public final class ArfAntiAfk {
 
     private static void startPulse(Unit unit) {
         pulseActive = true;
-        returning = false;
         phaseTicks = 0f;
         originX = unit.x;
         originY = unit.y;
@@ -180,34 +177,19 @@ public final class ArfAntiAfk {
         phaseTicks += Time.delta;
         float spd = Math.max(0.6f, unit.speed() * 0.72f);
 
-        if (!returning) {
-            // Фаза 1: плавный шаг в выбранную свободную сторону
-            Tmp.v1.trns(pulseAngle, spd);
-            unit.moveAt(Tmp.v1);
-            float moved = Mathf.dst(originX, originY, unit.x, unit.y);
-            if (moved >= targetDist || phaseTicks >= MAX_PHASE_TICKS) {
-                returning = true;
-                phaseTicks = 0f;
-            }
-        } else {
-            // Фаза 2: плавное возвращение на исходную точку
-            float dx = originX - unit.x;
-            float dy = originY - unit.y;
-            float dist = Mathf.len(dx, dy);
-            if (dist <= 3f || phaseTicks >= MAX_PHASE_TICKS) {
-                finishPulse(unit);
-                lastUnitX = unit.x;
-                lastUnitY = unit.y;
-                return;
-            }
-            Tmp.v1.set(dx, dy).nor().scl(Math.min(spd, Math.max(0.4f, dist * 0.35f)));
-            unit.moveAt(Tmp.v1);
+        // Просто плавно сдвигаем юнита в выбранную свободную сторону и оставляем на новом месте
+        Tmp.v1.trns(pulseAngle, spd);
+        unit.moveAt(Tmp.v1);
+        float moved = Mathf.dst(originX, originY, unit.x, unit.y);
+        if (moved >= targetDist || phaseTicks >= MAX_PHASE_TICKS) {
+            finishPulse(unit);
+            lastUnitX = unit.x;
+            lastUnitY = unit.y;
         }
     }
 
     private static void finishPulse(Unit unit) {
         pulseActive = false;
-        returning = false;
         phaseTicks = 0f;
         if (unit != null && !unit.dead()) {
             unit.vel.setZero();

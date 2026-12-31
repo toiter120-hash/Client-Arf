@@ -349,6 +349,7 @@ public class ClientArfMod extends Mod {
         if (prodAnalyzer != null) prodAnalyzer.reset();
         if (ghostCostHud != null) ghostCostHud.reset();
         if (tileHistoryHud != null) tileHistoryHud.reset();
+        clientarf.ui.ArfSchematicHighlighter.clearCache();
 
         if (ArfSettings.autoScanAttemOnJoin()) {
             Core.app.post(() -> {
@@ -374,6 +375,7 @@ public class ClientArfMod extends Mod {
         ArfPlanKeeper.update();
         ArfAutoDrill.update();
         clientarf.ui.ArfPlayerListEnhancer.update();
+        clientarf.ui.ArfSchematicHighlighter.update();
         if (prodAnalyzer != null) prodAnalyzer.update();
         updateNoUnitSlide();
         if (keyActions != null) {
