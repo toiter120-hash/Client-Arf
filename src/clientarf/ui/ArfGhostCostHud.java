@@ -49,7 +49,7 @@ public class ArfGhostCostHud {
     private arc.scene.ui.Label titleLabel;
 
     private boolean positioned = false;
-    private float refreshTimer = 0f;
+    private float refreshTimer = 999f;
     private int mode = MODE_ALL;
 
     private final IntSet seenTiles = new IntSet();
@@ -75,7 +75,7 @@ public class ArfGhostCostHud {
             hdr.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, 14f, () -> {
                 ArfSettings.showGhostCostHud = false;
                 ArfSettings.saveToggles();
-            }).size(24f).padLeft(2f).tooltip("Скрыть окно призраков (включается в настройках)");
+            }).size(24f).padLeft(2f).tooltip("Скрыть окно призраков (включается на панели или в настройках)");
 
             hdr.addListener(new InputListener() {
                 float dragX, dragY;
@@ -109,7 +109,7 @@ public class ArfGhostCostHud {
         window.update(() -> {
             if (!Vars.state.isGame() || !ArfSettings.showGhostCostHud) return;
             refreshTimer += Time.delta;
-            if (refreshTimer >= 20f) { // обновление ~3 раза в секунду
+            if (refreshTimer >= 15f) { // обновление ~4 раза в секунду + мгновенно при открытии
                 refreshTimer = 0f;
                 rebuildContent();
             }
@@ -177,7 +177,7 @@ public class ArfGhostCostHud {
             }
         }
 
-        // 2. Очередь постройки игрока (и союзников в режиме «Все»)
+        // 2. Очередь постройки игрока (+ предпросмотр схемы/линии в руке и очереди союзников в режиме «Все»)
         if (mode == MODE_ALL || mode == MODE_OWN) {
             Unit myUnit = Vars.player.unit();
             if (myUnit != null && myUnit.plans != null) {
@@ -189,6 +189,33 @@ public class ArfGhostCostHud {
                     countQueued++;
                     totalBuildTicks += p.block.buildTime * costMult;
                     addBlockCost(p.block, costMult, 1f, infinite);
+                }
+            }
+
+            if (Vars.control != null && Vars.control.input != null) {
+                if (Vars.control.input.selectPlans != null) {
+                    for (int i = 0; i < Vars.control.input.selectPlans.size; i++) {
+                        BuildPlan p = Vars.control.input.selectPlans.get(i);
+                        if (p == null || p.breaking || p.block == null) continue;
+                        int key = Point2.pack(p.x, p.y);
+                        if (!seenTiles.add(key)) continue;
+
+                        countQueued++;
+                        totalBuildTicks += p.block.buildTime * costMult;
+                        addBlockCost(p.block, costMult, 1f, infinite);
+                    }
+                }
+                if (Vars.control.input.linePlans != null) {
+                    for (int i = 0; i < Vars.control.input.linePlans.size; i++) {
+                        BuildPlan p = Vars.control.input.linePlans.get(i);
+                        if (p == null || p.breaking || p.block == null) continue;
+                        int key = Point2.pack(p.x, p.y);
+                        if (!seenTiles.add(key)) continue;
+
+                        countQueued++;
+                        totalBuildTicks += p.block.buildTime * costMult;
+                        addBlockCost(p.block, costMult, 1f, infinite);
+                    }
                 }
             }
 

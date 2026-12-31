@@ -221,9 +221,77 @@ public final class ArfPlayerListEnhancer {
         }).colspan(cols).growX().height(30f).padTop(2f);
     }
 
+    private static final java.util.regex.Pattern LEADING_BRACKET_TAG =
+        java.util.regex.Pattern.compile("^(?:\\[[^\\]]{1,32}\\]|\\([^)]{1,32}\\)|<[^>]{1,32}>|\\{[^}]{1,32}\\})\\s*");
+    private static final java.util.regex.Pattern LEADING_LEVEL_WORD =
+        java.util.regex.Pattern.compile("(?i)^(?:lvl|lv|level|ур|уровень|rank|ранг)\\.?\\s*\\d{1,5}\\s*[:|\\-–—•./]*\\s*");
+    private static final java.util.regex.Pattern LEADING_LEVEL_NUM =
+        java.util.regex.Pattern.compile("^\\d{1,5}\\s*(?:[|\\-–—/:•.]\\s*|\\s+(?=\\p{L}))");
+
+    /**
+     * Извлекает чистый ник игрока без цветовых тегов, уровней, рангов, приписок в скобках
+     * ([15], [VIP], <Админ>, (42), LVL 12, 15 | ...) и иконок перед ником.
+     */
+    public static String extractCleanNick(String rawName) {
+        if (rawName == null) return "";
+        String fallback = Strings.stripColors(rawName).trim();
+        if (fallback.isEmpty()) return "";
+
+        String s = fallback;
+        for (int iter = 0; iter < 12; iter++) {
+            String before = s;
+
+            // 1. Убираем ведущие пробелы, PUA-иконки Mindustry (\uE000-\uF8FF) и декоративные символы-разделители
+            int start = 0;
+            while (start < s.length()) {
+                int cp = s.codePointAt(start);
+                int charCount = Character.charCount(cp);
+                boolean isPua = (cp >= 0xE000 && cp <= 0xF8FF);
+                boolean isEmojiSym = (cp >= 0x1F300 && cp <= 0x1FAFF);
+                boolean isDecor = (cp == '★' || cp == '☆' || cp == '♦' || cp == '♣' || cp == '♠' || cp == '♥'
+                    || cp == '✦' || cp == '✧' || cp == '❖' || cp == '◆' || cp == '◇' || cp == '●' || cp == '○'
+                    || cp == '•' || cp == '|' || cp == '/' || cp == ':' || cp == ';' || cp == '-' || cp == '–'
+                    || cp == '—' || cp == '>' || cp == '»' || cp == '⚡');
+                if (Character.isWhitespace(cp) || isPua || isEmojiSym || isDecor) {
+                    start += charCount;
+                } else {
+                    break;
+                }
+            }
+            if (start > 0 && start < s.length()) {
+                s = s.substring(start).trim();
+            }
+
+            // 2. Убираем ведущие теги в скобках ([15], [VIP], (42), <Admin>, {PRO}), если после них есть ник
+            java.util.regex.Matcher mBracket = LEADING_BRACKET_TAG.matcher(s);
+            if (mBracket.find() && mBracket.end() < s.length()) {
+                String rest = s.substring(mBracket.end()).trim();
+                if (!rest.isEmpty()) s = rest;
+            }
+
+            // 3. Убираем ведущие уровни вида «LVL 42», «Ур. 15», «lv12»
+            java.util.regex.Matcher mLvl = LEADING_LEVEL_WORD.matcher(s);
+            if (mLvl.find() && mLvl.end() < s.length()) {
+                String rest = s.substring(mLvl.end()).trim();
+                if (!rest.isEmpty()) s = rest;
+            }
+
+            // 4. Убираем ведущий числовой уровень с разделителем («15 | Ник», «42. Ник», «15 Ник»)
+            java.util.regex.Matcher mNum = LEADING_LEVEL_NUM.matcher(s);
+            if (mNum.find() && mNum.end() < s.length()) {
+                String rest = s.substring(mNum.end()).trim();
+                if (!rest.isEmpty()) s = rest;
+            }
+
+            if (s.equals(before)) break;
+        }
+
+        return s.isEmpty() ? fallback : s;
+    }
+
     public static String formatKickCommand(Player player) {
         String template = ArfSettings.quickKickCommand();
-        String cleanName = Strings.stripColors(player.name).trim();
+        String cleanName = extractCleanNick(player.name);
         if (template.contains("{name}") || template.contains("{id}")) {
             return template
                 .replace("{name}", cleanName)

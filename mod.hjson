@@ -14,7 +14,7 @@ main: "clientarf.ClientArfMod"
 description: "Клиентский Java-мод для Mindustry v8 с оверлеями, автоматизацией, антигрифом, поиском логики и переводчиком чата по мотивам AbyssOfStarlight/mindustry-client."
 
 # Версия
-version: "1.7.0"
+version: "1.7.1"
 
 # Минимальная версия игры (v8 = build 160)
 minGameVersion: 160

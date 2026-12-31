@@ -231,6 +231,11 @@ public class ArfHudPanel {
                 ArfSettings.showCoreHud = !ArfSettings.showCoreHud;
                 ArfSettings.saveToggles();
             });
+            toggleIcon(row, Icon.list, "Окно ресурсов и времени постройки призраков", () -> ArfSettings.showGhostCostHud, () -> {
+                ArfSettings.showGhostCostHud = !ArfSettings.showGhostCostHud;
+                ArfSettings.saveToggles();
+                ArfUtils.toast("Окно ресурсов призраков: " + (ArfSettings.showGhostCostHud ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+            });
         }).left().padBottom(5f).row();
 
         // 3. Автоматизация (8 кнопок)

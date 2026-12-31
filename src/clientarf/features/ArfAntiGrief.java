@@ -538,28 +538,36 @@ public final class ArfAntiGrief {
         font.setUseIntegerPositions(false);
         float prevSX = font.getData().scaleX;
         float prevSY = font.getData().scaleY;
-        font.getData().setScale(0.18f);
+
+        // Адаптивный масштаб шрифта при отдалении камеры: на близком зуме 0.18f,
+        // при увеличении дальности просмотра буквы увеличиваются пропорционально камере и не сливаются
+        float worldPerPx = Core.camera.width / Math.max(1f, (float) Core.graphics.getWidth());
+        float fontScale = Mathf.clamp(Math.max(0.18f, worldPerPx * 0.78f), 0.18f, 1.8f);
+        float zoomFactor = fontScale / 0.18f;
+        font.getData().setScale(fontScale);
+        float lineGap = Math.max(4.6f * zoomFactor, font.getLineHeight() * 1.08f);
 
         if (ArfSettings.showHistoryOverlay) {
-            drawHistoryOverlay(bounds, font);
+            drawHistoryOverlay(bounds, font, lineGap, zoomFactor);
         }
 
         if (ArfSettings.showDeathMarkers) {
+            float markerSize = 5f * Mathf.clamp(zoomFactor, 1f, 2.5f);
             for (int i = 0; i < deaths.size; i++) {
                 DeathRecord d = deaths.get(i);
                 if (!bounds.contains(d.worldX, d.worldY)) continue;
 
                 if (d.unitType.fullIcon != null) {
                     Draw.color(Color.scarlet, 0.6f);
-                    Draw.rect(d.unitType.fullIcon, d.worldX, d.worldY, 10f, 10f);
+                    Draw.rect(d.unitType.fullIcon, d.worldX, d.worldY, markerSize * 2f, markerSize * 2f);
                     Draw.color();
                 }
-                Lines.stroke(1.5f, Color.scarlet);
-                Lines.line(d.worldX - 5f, d.worldY - 5f, d.worldX + 5f, d.worldY + 5f);
-                Lines.line(d.worldX - 5f, d.worldY + 5f, d.worldX + 5f, d.worldY - 5f);
+                Lines.stroke(1.5f * Mathf.clamp(zoomFactor, 1f, 2.2f), Color.scarlet);
+                Lines.line(d.worldX - markerSize, d.worldY - markerSize, d.worldX + markerSize, d.worldY + markerSize);
+                Lines.line(d.worldX - markerSize, d.worldY + markerSize, d.worldX + markerSize, d.worldY - markerSize);
                 font.setColor(Color.scarlet);
                 font.draw(d.unitType.localizedName + " (" + ArfUtils.formatTimeAgo(d.timeMs) + ")",
-                    d.worldX, d.worldY + 9f, 0f, Align.center, false);
+                    d.worldX, d.worldY + markerSize + lineGap * 0.9f, 0f, Align.center, false);
             }
         }
 
@@ -569,7 +577,7 @@ public final class ArfAntiGrief {
         Draw.reset();
     }
 
-    private static void drawHistoryOverlay(Rect bounds, Font font) {
+    private static void drawHistoryOverlay(Rect bounds, Font font, float lineGap, float zoomFactor) {
         visibleRecs.clear();
         String filterKey = overlayPlayerFilterKey;
 
@@ -586,6 +594,7 @@ public final class ArfAntiGrief {
 
         int n = visibleRecs.size;
         boolean[] visited = new boolean[n];
+        float strokeScale = Mathf.clamp(zoomFactor, 1f, 2.4f);
 
         // 1. Сначала рисуем спрайты и лёгкие контуры каждого блока
         for (int i = 0; i < n; i++) {
@@ -606,7 +615,7 @@ public final class ArfAntiGrief {
                 Draw.color();
             }
 
-            Lines.stroke(1.1f, Tmp.c1.set(col).a(0.65f));
+            Lines.stroke(1.1f * strokeScale, Tmp.c1.set(col).a(0.65f));
             Lines.rect(wx - size / 2f, wy - size / 2f, size, size);
         }
 
@@ -657,16 +666,17 @@ public final class ArfAntiGrief {
 
             Color col = colorForAction(seed.type);
             float cx = sumX / count;
+            float padTop = Math.max(3.5f, lineGap * 0.55f);
             float labelY;
 
             if (count > 1) {
                 // Общая рамка объединённой группы однотипных блоков
-                Lines.stroke(1.6f, col);
+                Lines.stroke(1.6f * strokeScale, col);
                 Lines.rect(minX - 1.5f, minY - 1.5f, (maxX - minX) + 3f, (maxY - minY) + 3f);
                 cx = (minX + maxX) * 0.5f;
-                labelY = maxY + 4.5f;
+                labelY = maxY + padTop + 1f;
             } else {
-                labelY = maxY + 3.5f;
+                labelY = maxY + padTop;
             }
 
             String actorClean = Strings.stripColors(seed.actor);
@@ -679,7 +689,7 @@ public final class ArfAntiGrief {
                 font.setColor(Color.white);
                 font.draw(title, cx, labelY, 0f, Align.center, false);
                 font.setColor(col);
-                font.draw(actorClean, cx, labelY + 4.6f, 0f, Align.center, false);
+                font.draw(actorClean, cx, labelY + lineGap, 0f, Align.center, false);
             } else {
                 font.setColor(col);
                 font.draw(actorClean, cx, labelY, 0f, Align.center, false);
