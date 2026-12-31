@@ -153,7 +153,7 @@ public final class ArfSmartPlacement {
                 Point2 pt = raw.get(i);
                 if (pt.x < 0 || pt.y < 0 || pt.x >= Vars.world.width() || pt.y >= Vars.world.height()) continue;
                 if (di.validPlace(pt.x, pt.y, bridge, 0, null, true)) {
-                    woven.add(new BuildPlan(pt.x, pt.y, 0, bridge));
+                    woven.add(makePlan(pt.x, pt.y, 0, bridge));
                 }
             }
 
@@ -215,7 +215,7 @@ public final class ArfSmartPlacement {
             for (int i = 0; i < limit; i++) {
                 Point2 pt = raw.get(i);
                 if (pt.x < 0 || pt.y < 0 || pt.x >= Vars.world.width() || pt.y >= Vars.world.height()) continue;
-                plans.add(new BuildPlan(pt.x, pt.y, 0, Blocks.junction));
+                plans.add(makePlan(pt.x, pt.y, 0, Blocks.junction));
             }
 
             if (plans.size >= 2) {
@@ -232,7 +232,7 @@ public final class ArfSmartPlacement {
                         int perpY = dx;
                         if (hasJunctionOrGateAt(p0.x + perpX, p0.y + perpY, team)
                             || hasJunctionOrGateAt(p0.x - perpX, p0.y - perpY, team)) {
-                            plans.set(0, new BuildPlan(p0.x, p0.y, 0, Blocks.underflowGate));
+                            plans.set(0, makePlan(p0.x, p0.y, 0, Blocks.underflowGate));
                         }
                     }
                 }
@@ -249,7 +249,7 @@ public final class ArfSmartPlacement {
                     boolean step1Ortho = (dx1 != 0) ^ (dy1 != 0);
                     boolean step2Ortho = (dx2 != 0) ^ (dy2 != 0);
                     if (step1Ortho && step2Ortho && (dx1 * dx2 + dy1 * dy2 == 0)) {
-                        plans.set(k, new BuildPlan(cur.x, cur.y, 0, Blocks.underflowGate));
+                        plans.set(k, makePlan(cur.x, cur.y, 0, Blocks.underflowGate));
                     }
                 }
             }
@@ -269,6 +269,12 @@ public final class ArfSmartPlacement {
 
         di.lastLineX = cx;
         di.lastLineY = cy;
+    }
+
+    private static BuildPlan makePlan(int x, int y, int rotation, Block block) {
+        BuildPlan plan = new BuildPlan(x, y, rotation, block, block.nextConfig());
+        plan.animScale = 1f;
+        return plan;
     }
 
     private static boolean hasJunctionAt(int x, int y, Team team) {
