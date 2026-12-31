@@ -71,6 +71,7 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Проценты эффективности блоков (%)", ArfSettings.showBlockEfficiency, v -> ArfSettings.showBlockEfficiency = v);
         addToggle("Полосы здоровья и щитов над юнитами", ArfSettings.showUnitBars, v -> ArfSettings.showUnitBars = v);
         addToggle("Карточка HP и щита юнита справа при наведении", ArfSettings.showUnitHoverHud, v -> ArfSettings.showUnitHoverHud = v);
+        addToggle("Просмотр ресурсов во вражеских ядрах, хранилищах и турелях", ArfSettings.showEnemyInspectHud, v -> ArfSettings.showEnemyInspectHud = v);
         addToggle("Окно ресурсов ядра вверху экрана", ArfSettings.showCoreHud, v -> ArfSettings.showCoreHud = v);
         addToggle("Окно ресурсов и времени постройки призраков", ArfSettings.showGhostCostHud, v -> ArfSettings.showGhostCostHud = v);
         addToggle("Скан лент и труб при наведении (Alt+L)", ArfSettings.showTransportScan, v -> ArfSettings.showTransportScan = v);

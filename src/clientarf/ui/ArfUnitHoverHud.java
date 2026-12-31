@@ -30,6 +30,13 @@ public class ArfUnitHoverHud {
     private Label subLabel;
     private Table shieldRow;
 
+    public boolean isHovered() {
+        return ArfSettings.showUnitHoverHud
+            && hoveredUnit != null
+            && hoveredUnit.isValid()
+            && !hoveredUnit.dead();
+    }
+
     public void build(Group parent) {
         parent.fill(root -> {
             root.name = "client-arf-unit-hover";

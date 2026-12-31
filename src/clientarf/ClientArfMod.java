@@ -29,6 +29,7 @@ import clientarf.ui.ArfAutoTransferDialog;
 import clientarf.ui.ArfChatCoordsHud;
 import clientarf.ui.ArfCommandDialog;
 import clientarf.ui.ArfCoreItemsHud;
+import clientarf.ui.ArfEnemyInspectHud;
 import clientarf.ui.ArfFindDialog;
 import clientarf.ui.ArfGhostCostHud;
 import clientarf.ui.ArfHudPanel;
@@ -67,6 +68,7 @@ public class ClientArfMod extends Mod {
     private ArfProductionAnalyzer prodAnalyzer;
     private ArfQuickSchemHud quickSchemHud;
     private ArfUnitHoverHud unitHoverHud;
+    private ArfEnemyInspectHud enemyInspectHud;
     private ArfGhostCostHud ghostCostHud;
     private ArfTileHistoryHud tileHistoryHud;
 
@@ -138,6 +140,7 @@ public class ClientArfMod extends Mod {
         prodAnalyzer = new ArfProductionAnalyzer();
         quickSchemHud = new ArfQuickSchemHud();
         unitHoverHud = new ArfUnitHoverHud();
+        enemyInspectHud = new ArfEnemyInspectHud(unitHoverHud);
         ghostCostHud = new ArfGhostCostHud();
         tileHistoryHud = new ArfTileHistoryHud();
 
@@ -154,6 +157,7 @@ public class ClientArfMod extends Mod {
         prodAnalyzer.build(Vars.ui.hudGroup);
         quickSchemHud.build(Vars.ui.hudGroup);
         unitHoverHud.build(Vars.ui.hudGroup);
+        enemyInspectHud.build(Vars.ui.hudGroup);
         ghostCostHud.build(Vars.ui.hudGroup);
         tileHistoryHud.build(Vars.ui.hudGroup);
         ArfAutoDrill.build(Vars.ui.hudGroup);
@@ -354,6 +358,7 @@ public class ClientArfMod extends Mod {
         if (prodAnalyzer != null) prodAnalyzer.reset();
         if (ghostCostHud != null) ghostCostHud.reset();
         if (tileHistoryHud != null) tileHistoryHud.reset();
+        if (enemyInspectHud != null) enemyInspectHud.reset();
         clientarf.ui.ArfSchematicHighlighter.clearCache();
 
         if (ArfSettings.autoScanAttemOnJoin()) {

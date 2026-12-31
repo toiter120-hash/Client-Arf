@@ -47,6 +47,7 @@ public final class ArfSettings {
     public static boolean junctionCornerGate = true;
     public static boolean extendedZoom = true;
     public static boolean showUnitHoverHud = true;
+    public static boolean showEnemyInspectHud = true;
     public static boolean hideAllUnits = false;
     public static boolean keepOwnUnitVisible = true;
     public static boolean hideBullets = false;
@@ -89,6 +90,7 @@ public final class ArfSettings {
         junctionCornerGate = getBool("junction-corner-gate", true);
         extendedZoom = getBool("extended-zoom", true);
         showUnitHoverHud = getBool("unit-hover-hud", true);
+        showEnemyInspectHud = getBool("enemy-inspect-hud", true);
         hideAllUnits = getBool("hide-all-units", false);
         keepOwnUnitVisible = getBool("keep-own-unit", true);
         hideBullets = getBool("hide-bullets", false);
@@ -155,6 +157,7 @@ public final class ArfSettings {
         put("junction-corner-gate", junctionCornerGate);
         put("extended-zoom", extendedZoom);
         put("unit-hover-hud", showUnitHoverHud);
+        put("enemy-inspect-hud", showEnemyInspectHud);
         put("hide-all-units", hideAllUnits);
         put("keep-own-unit", keepOwnUnitVisible);
         put("hide-bullets", hideBullets);
