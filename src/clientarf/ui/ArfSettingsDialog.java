@@ -14,10 +14,12 @@ public class ArfSettingsDialog extends BaseDialog {
     private int tab = 0;
     private final Table body = new Table();
     private final Runnable openAutoTransfer;
+    private final Runnable openRenderFilter;
 
-    public ArfSettingsDialog(Runnable openAutoTransfer) {
+    public ArfSettingsDialog(Runnable openAutoTransfer, Runnable openRenderFilter) {
         super(Core.bundle.get("arf.settings.title", "Настройки Client-Arf"));
         this.openAutoTransfer = openAutoTransfer;
+        this.openRenderFilter = openRenderFilter;
         addCloseButton();
 
         cont.table(tabs -> {
@@ -46,6 +48,15 @@ public class ArfSettingsDialog extends BaseDialog {
     }
 
     private void buildOverlaysTab() {
+        if (openRenderFilter != null) {
+            body.button("Фильтр отрисовки и FPS (отключение юнитов, выстрелов, эффектов)", () -> {
+                hide();
+                openRenderFilter.run();
+            }).growX().height(38f).padBottom(8f).row();
+        }
+        addToggle("Скрыть всех юнитов (FPS)", ArfSettings.hideAllUnits, v -> ArfSettings.hideAllUnits = v);
+        addToggle("Скрыть выстрелы с пушек и пули (FPS)", ArfSettings.hideBullets, v -> ArfSettings.hideBullets = v);
+        addToggle("Скрыть эффекты взрывов и дыма Fx (FPS)", ArfSettings.hideEffects, v -> ArfSettings.hideEffects = v);
         addToggle("Радиус вражеских турелей", ArfSettings.showEnemyTurrets, v -> ArfSettings.showEnemyTurrets = v);
         addToggle("Радиус союзных турелей", ArfSettings.showAllyTurrets, v -> ArfSettings.showAllyTurrets = v);
         addToggle("Инвертированный радиус (воздух/земля)", ArfSettings.showInvertedTurrets, v -> ArfSettings.showInvertedTurrets = v);

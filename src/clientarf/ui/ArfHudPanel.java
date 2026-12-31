@@ -48,6 +48,7 @@ public class ArfHudPanel {
     private final ArfCommandDialog cmdDialog;
     private final ArfAutoTransferDialog autoTransferDialog;
     private final ArfSettingsDialog settingsDialog;
+    private final ArfRenderFilterDialog renderFilterDialog;
     private final ArfChatCoordsHud chatCoordsHud;
     private final ArfProductionAnalyzer prodAnalyzer;
 
@@ -67,6 +68,7 @@ public class ArfHudPanel {
         ArfCommandDialog cmdDialog,
         ArfAutoTransferDialog autoTransferDialog,
         ArfSettingsDialog settingsDialog,
+        ArfRenderFilterDialog renderFilterDialog,
         ArfChatCoordsHud chatCoordsHud,
         ArfProductionAnalyzer prodAnalyzer
     ) {
@@ -79,6 +81,7 @@ public class ArfHudPanel {
         this.cmdDialog = cmdDialog;
         this.autoTransferDialog = autoTransferDialog;
         this.settingsDialog = settingsDialog;
+        this.renderFilterDialog = renderFilterDialog;
         this.chatCoordsHud = chatCoordsHud;
         this.prodAnalyzer = prodAnalyzer;
         this.mineFilterDialog = createMineFilterDialog();
@@ -236,6 +239,16 @@ public class ArfHudPanel {
                 ArfSettings.saveToggles();
                 ArfUtils.toast("Окно ресурсов призраков: " + (ArfSettings.showGhostCostHud ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
             });
+            toggleIcon(row, Icon.eyeOff, "Фильтр отрисовки и FPS (ЛКМ — выбор юнитов/выстрелов/эффектов, Shift+ЛКМ — вкл/выкл пули)",
+                clientarf.features.ArfRenderFilter::isAnyFilterActive, () -> {
+                    if (Core.input.shift()) {
+                        ArfSettings.hideBullets = !ArfSettings.hideBullets;
+                        ArfSettings.saveToggles();
+                        ArfUtils.toast("Скрытие выстрелов/пуль: " + (ArfSettings.hideBullets ? "[lime]ВКЛ" : "[scarlet]ВЫКЛ"));
+                    } else if (renderFilterDialog != null) {
+                        renderFilterDialog.show();
+                    }
+                });
         }).left().padBottom(5f).row();
 
         // 3. Автоматизация (8 кнопок)

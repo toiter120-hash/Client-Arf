@@ -21,6 +21,7 @@ import clientarf.features.ArfMarkers;
 import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPlanKeeper;
 import clientarf.features.ArfPowerFixer;
+import clientarf.features.ArfRenderFilter;
 import clientarf.features.ArfTransportScan;
 import clientarf.ui.ArfActionLogDialog;
 import clientarf.ui.ArfAutoTransferDialog;
@@ -34,6 +35,7 @@ import clientarf.ui.ArfLogicToolsDialog;
 import clientarf.ui.ArfMapInfoDialog;
 import clientarf.ui.ArfProductionAnalyzer;
 import clientarf.ui.ArfQuickSchemHud;
+import clientarf.ui.ArfRenderFilterDialog;
 import clientarf.ui.ArfSettingsDialog;
 import clientarf.ui.ArfTileHistoryHud;
 import clientarf.ui.ArfUnitHoverHud;
@@ -56,6 +58,7 @@ public class ClientArfMod extends Mod {
     private ArfActionLogDialog logDialog;
     private ArfCommandDialog cmdDialog;
     private ArfAutoTransferDialog autoTransferDialog;
+    private ArfRenderFilterDialog renderFilterDialog;
     private ArfSettingsDialog settingsDialog;
     private ArfHudPanel hudPanel;
     private ArfCoreItemsHud coreItemsHud;
@@ -115,6 +118,7 @@ public class ClientArfMod extends Mod {
     private void onClientLoad() {
         ArfSettings.applySchematicLimit();
         ArfSettings.applyZoomLimits();
+        ArfRenderFilter.init();
 
         waveDialog = new ArfWaveInfoDialog();
         mapDialog = new ArfMapInfoDialog();
@@ -124,7 +128,8 @@ public class ClientArfMod extends Mod {
         logDialog = new ArfActionLogDialog();
         cmdDialog = new ArfCommandDialog();
         autoTransferDialog = new ArfAutoTransferDialog();
-        settingsDialog = new ArfSettingsDialog(() -> autoTransferDialog.show());
+        renderFilterDialog = new ArfRenderFilterDialog();
+        settingsDialog = new ArfSettingsDialog(() -> autoTransferDialog.show(), () -> renderFilterDialog.show());
         chatCoordsHud = new ArfChatCoordsHud();
         prodAnalyzer = new ArfProductionAnalyzer();
         quickSchemHud = new ArfQuickSchemHud();
@@ -134,7 +139,7 @@ public class ClientArfMod extends Mod {
 
         hudPanel = new ArfHudPanel(
             waveDialog, mapDialog, findDialog, logicDialog,
-            unitDialog, logDialog, cmdDialog, autoTransferDialog, settingsDialog, chatCoordsHud, prodAnalyzer
+            unitDialog, logDialog, cmdDialog, autoTransferDialog, settingsDialog, renderFilterDialog, chatCoordsHud, prodAnalyzer
         );
         hudPanel.build(Vars.ui.hudGroup);
 
@@ -324,6 +329,7 @@ public class ClientArfMod extends Mod {
     private void onWorldLoad() {
         ArfSettings.applySchematicLimit();
         ArfSettings.applyZoomLimits();
+        ArfRenderFilter.installDrawGroup();
         ArfCamera.reset();
         ArfOverlays.clear();
         ArfMarkers.clear();

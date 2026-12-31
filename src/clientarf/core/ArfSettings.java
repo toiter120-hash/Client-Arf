@@ -45,6 +45,10 @@ public final class ArfSettings {
     public static boolean keepPlansOnRespawn = true;
     public static boolean extendedZoom = true;
     public static boolean showUnitHoverHud = true;
+    public static boolean hideAllUnits = false;
+    public static boolean keepOwnUnitVisible = true;
+    public static boolean hideBullets = false;
+    public static boolean hideEffects = false;
 
     // Panel visibility
     public static boolean panelVisible = true;
@@ -81,6 +85,10 @@ public final class ArfSettings {
         keepPlansOnRespawn = getBool("keep-plans-respawn", true);
         extendedZoom = getBool("extended-zoom", true);
         showUnitHoverHud = getBool("unit-hover-hud", true);
+        hideAllUnits = getBool("hide-all-units", false);
+        keepOwnUnitVisible = getBool("keep-own-unit", true);
+        hideBullets = getBool("hide-bullets", false);
+        hideEffects = getBool("hide-effects", false);
 
         panelVisible = getBool("panel-visible", true);
         applySchematicLimit();
@@ -141,6 +149,10 @@ public final class ArfSettings {
         put("keep-plans-respawn", keepPlansOnRespawn);
         put("extended-zoom", extendedZoom);
         put("unit-hover-hud", showUnitHoverHud);
+        put("hide-all-units", hideAllUnits);
+        put("keep-own-unit", keepOwnUnitVisible);
+        put("hide-bullets", hideBullets);
+        put("hide-effects", hideEffects);
         put("panel-visible", panelVisible);
         applySchematicLimit();
         applyZoomLimits();
