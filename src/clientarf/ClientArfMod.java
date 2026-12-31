@@ -111,6 +111,7 @@ public class ClientArfMod extends Mod {
 
     private void onClientLoad() {
         ArfSettings.applySchematicLimit();
+        ArfSettings.applyZoomLimits();
 
         waveDialog = new ArfWaveInfoDialog();
         mapDialog = new ArfMapInfoDialog();
@@ -311,6 +312,7 @@ public class ClientArfMod extends Mod {
 
     private void onWorldLoad() {
         ArfSettings.applySchematicLimit();
+        ArfSettings.applyZoomLimits();
         ArfCamera.reset();
         ArfOverlays.clear();
         ArfMarkers.clear();

@@ -67,6 +67,11 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Тревоги урона и разрушений базы", ArfSettings.showBaseAlerts, v -> ArfSettings.showBaseAlerts = v);
         addToggle("Рисовать линию маршрута автопилота", ArfSettings.drawAutopilotPath(), v -> ArfSettings.put("draw-path", v));
         addToggle("Плавное перемещение камеры", ArfSettings.smoothCamera(), v -> ArfSettings.put("smooth-camera", v));
+        addToggle("Увеличенный обзор камеры (отдаление на всю карту)", ArfSettings.extendedZoom, v -> ArfSettings.extendedZoom = v);
+        addSlider("Множитель отдаления камеры (x)", ArfSettings.maxZoomOutFactor(), 2, 12, 1, v -> {
+            ArfSettings.put("zoom-out-factor", v);
+            ArfSettings.applyZoomLimits();
+        });
 
         addSlider("Прозрачность кольца передачи (%)", ArfSettings.transferRingOpacity(), 0, 100, 5, v -> ArfSettings.put("transfer-ring-opacity", v));
         addSlider("Прозрачность зон MI2 (турели/хилки/ускорители, %)", ArfSettings.zoneOpacity(), 5, 70, 5, v -> ArfSettings.put("zone-opacity", v));

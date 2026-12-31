@@ -542,7 +542,7 @@ public final class ArfAntiGrief {
         // Адаптивный масштаб шрифта при отдалении камеры: на близком зуме 0.18f,
         // при увеличении дальности просмотра буквы увеличиваются пропорционально камере и не сливаются
         float worldPerPx = Core.camera.width / Math.max(1f, (float) Core.graphics.getWidth());
-        float fontScale = Mathf.clamp(Math.max(0.18f, worldPerPx * 0.78f), 0.18f, 1.8f);
+        float fontScale = Mathf.clamp(Math.max(0.18f, worldPerPx * 0.78f), 0.18f, 6.0f);
         float zoomFactor = fontScale / 0.18f;
         font.getData().setScale(fontScale);
         float lineGap = Math.max(4.6f * zoomFactor, font.getLineHeight() * 1.08f);

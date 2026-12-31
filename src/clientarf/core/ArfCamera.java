@@ -279,6 +279,16 @@ public final class ArfCamera {
     public static void onPreDraw() {
         if (!Vars.state.isGame()) return;
 
+        // Защита от нулевого масштаба в Pixelator при сильном отдалении камеры (< 1.0x)
+        if (Vars.renderer != null) {
+            if (Vars.renderer.getScale() < 1.05f) {
+                if (Vars.renderer.pixelate) Vars.renderer.pixelate = false;
+            } else {
+                boolean wantPix = Core.settings.getBool("pixelate", false);
+                if (Vars.renderer.pixelate != wantPix) Vars.renderer.pixelate = wantPix;
+            }
+        }
+
         DesktopInput di = (Vars.control != null && Vars.control.input instanceof DesktopInput d) ? d : null;
         Unit unit = (Vars.player != null && !Vars.player.dead()) ? Vars.player.unit() : null;
         boolean typing = ArfUtils.isTyping();

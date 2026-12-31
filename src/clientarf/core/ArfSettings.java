@@ -43,6 +43,7 @@ public final class ArfSettings {
     public static boolean antiAfk = false;
     public static boolean unlimitedSchematics = true;
     public static boolean keepPlansOnRespawn = true;
+    public static boolean extendedZoom = true;
     public static boolean showUnitHoverHud = true;
 
     // Panel visibility
@@ -78,14 +79,37 @@ public final class ArfSettings {
         antiAfk = getBool("anti-afk", false);
         unlimitedSchematics = getBool("unlimited-schematics", true);
         keepPlansOnRespawn = getBool("keep-plans-respawn", true);
+        extendedZoom = getBool("extended-zoom", true);
         showUnitHoverHud = getBool("unit-hover-hud", true);
 
         panelVisible = getBool("panel-visible", true);
         applySchematicLimit();
+        applyZoomLimits();
     }
 
     public static void applySchematicLimit() {
         Vars.maxSchematicSize = unlimitedSchematics ? 1000 : 64;
+    }
+
+    public static int maxZoomOutFactor() {
+        return Mathf.clamp(getInt("zoom-out-factor", 6), 2, 12);
+    }
+
+    public static void applyZoomLimits() {
+        if (Vars.renderer == null) return;
+        if (extendedZoom) {
+            float minZ = Math.max(0.035f, 0.5f / maxZoomOutFactor());
+            Vars.renderer.minZoom = minZ;
+            Vars.renderer.minZoomInGame = minZ;
+            Vars.renderer.maxZoom = 12f;
+            Vars.renderer.maxZoomInGame = 12f;
+        } else {
+            Vars.renderer.minZoom = 1.5f;
+            Vars.renderer.minZoomInGame = 0.5f;
+            Vars.renderer.maxZoom = 6f;
+            Vars.renderer.maxZoomInGame = 6f;
+            Vars.renderer.clampScale();
+        }
     }
 
     public static void saveToggles() {
@@ -115,9 +139,11 @@ public final class ArfSettings {
         put("anti-afk", antiAfk);
         put("unlimited-schematics", unlimitedSchematics);
         put("keep-plans-respawn", keepPlansOnRespawn);
+        put("extended-zoom", extendedZoom);
         put("unit-hover-hud", showUnitHoverHud);
         put("panel-visible", panelVisible);
         applySchematicLimit();
+        applyZoomLimits();
     }
 
     public static boolean getBool(String key, boolean def) {
