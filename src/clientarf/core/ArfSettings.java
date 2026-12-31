@@ -42,6 +42,7 @@ public final class ArfSettings {
     public static boolean autoRestartOnModChange = true;
     public static boolean antiAfk = false;
     public static boolean unlimitedSchematics = true;
+    public static boolean keepPlansOnRespawn = true;
     public static boolean showUnitHoverHud = true;
 
     // Panel visibility
@@ -76,6 +77,7 @@ public final class ArfSettings {
         autoRestartOnModChange = getBool("auto-restart-mods", true);
         antiAfk = getBool("anti-afk", false);
         unlimitedSchematics = getBool("unlimited-schematics", true);
+        keepPlansOnRespawn = getBool("keep-plans-respawn", true);
         showUnitHoverHud = getBool("unit-hover-hud", true);
 
         panelVisible = getBool("panel-visible", true);
@@ -112,6 +114,7 @@ public final class ArfSettings {
         put("auto-restart-mods", autoRestartOnModChange);
         put("anti-afk", antiAfk);
         put("unlimited-schematics", unlimitedSchematics);
+        put("keep-plans-respawn", keepPlansOnRespawn);
         put("unit-hover-hud", showUnitHoverHud);
         put("panel-visible", panelVisible);
         applySchematicLimit();

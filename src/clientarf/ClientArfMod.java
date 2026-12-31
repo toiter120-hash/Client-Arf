@@ -18,6 +18,7 @@ import clientarf.features.ArfChatTranslator;
 import clientarf.features.ArfCommands;
 import clientarf.features.ArfMarkers;
 import clientarf.features.ArfOverlays;
+import clientarf.features.ArfPlanKeeper;
 import clientarf.features.ArfPowerFixer;
 import clientarf.features.ArfTransportScan;
 import clientarf.ui.ArfActionLogDialog;
@@ -320,6 +321,7 @@ public class ClientArfMod extends Mod {
         ArfAutoShoot.reset();
         ArfAutoPilot.reset();
         ArfAntiAfk.reset();
+        ArfPlanKeeper.reset();
         ArfPowerFixer.reset();
         ArfAntiGrief.clear();
         ArfAntiGrief.snapshotWorld();
@@ -347,6 +349,7 @@ public class ClientArfMod extends Mod {
         ArfAutoShoot.update();
         ArfAutoPilot.update();
         ArfAntiAfk.update();
+        ArfPlanKeeper.update();
         ArfAutoDrill.update();
         clientarf.ui.ArfPlayerListEnhancer.update();
         if (prodAnalyzer != null) prodAnalyzer.update();

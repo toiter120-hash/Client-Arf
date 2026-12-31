@@ -105,6 +105,7 @@ public class ArfSettingsDialog extends BaseDialog {
 
         body.add("[accent]Прочая автоматизация и клиент").left().padTop(10f).padBottom(4f).row();
         addToggle("Снять лимит размера копирования схем (до 1000×1000)", ArfSettings.unlimitedSchematics, v -> ArfSettings.unlimitedSchematics = v);
+        addToggle("Сохранять поставленные схемы и схему в руке при возрождении через ядро", ArfSettings.keepPlansOnRespawn, v -> ArfSettings.keepPlansOnRespawn = v);
         addSlider("Радиус полёта за игроком (тайлы)", ArfSettings.assistFollowRadius(), 2, 30, 1, v -> ArfSettings.put("assist-follow-radius", v));
         addToggle("Автоперезапуск игры после изменения модов", ArfSettings.autoRestartOnModChange, v -> ArfSettings.autoRestartOnModChange = v);
         addToggle("Отключить скольжение юнита после остановки (Alt+S)", ArfSettings.noUnitSlide, v -> ArfSettings.noUnitSlide = v);
