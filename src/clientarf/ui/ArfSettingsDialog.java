@@ -119,6 +119,10 @@ public class ArfSettingsDialog extends BaseDialog {
         addToggle("Ставить водокачки и энергоузлы у лаз./взрыв. буров", ArfSettings.autoDrillPlaceSupport(), v -> ArfSettings.put("autodrill-support", v));
         addSlider("Качество оптимизации буров", ArfSettings.autoDrillQuality(), 1, 5, 1, v -> ArfSettings.put("autodrill-quality", v));
 
+        body.add("[accent]Умная постройка логистики").left().padTop(10f).padBottom(4f).row();
+        addToggle("Shift+ЛКМ мосты в ряд (плетёная цепочка с сведением в последний)", ArfSettings.bridgeWeave, v -> ArfSettings.bridgeWeave = v);
+        addToggle("Угловой перекрёсток → инвертированный избыточный шлюз при повороте", ArfSettings.junctionCornerGate, v -> ArfSettings.junctionCornerGate = v);
+
         body.add("[accent]Прочая автоматизация и клиент").left().padTop(10f).padBottom(4f).row();
         addToggle("Снять лимит размера копирования схем (до 1000×1000)", ArfSettings.unlimitedSchematics, v -> ArfSettings.unlimitedSchematics = v);
         addToggle("Сохранять поставленные схемы и схему в руке при возрождении через ядро", ArfSettings.keepPlansOnRespawn, v -> ArfSettings.keepPlansOnRespawn = v);

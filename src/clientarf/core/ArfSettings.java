@@ -43,6 +43,8 @@ public final class ArfSettings {
     public static boolean antiAfk = false;
     public static boolean unlimitedSchematics = true;
     public static boolean keepPlansOnRespawn = true;
+    public static boolean bridgeWeave = true;
+    public static boolean junctionCornerGate = true;
     public static boolean extendedZoom = true;
     public static boolean showUnitHoverHud = true;
     public static boolean hideAllUnits = false;
@@ -83,6 +85,8 @@ public final class ArfSettings {
         antiAfk = getBool("anti-afk", false);
         unlimitedSchematics = getBool("unlimited-schematics", true);
         keepPlansOnRespawn = getBool("keep-plans-respawn", true);
+        bridgeWeave = getBool("bridge-weave", true);
+        junctionCornerGate = getBool("junction-corner-gate", true);
         extendedZoom = getBool("extended-zoom", true);
         showUnitHoverHud = getBool("unit-hover-hud", true);
         hideAllUnits = getBool("hide-all-units", false);
@@ -147,6 +151,8 @@ public final class ArfSettings {
         put("anti-afk", antiAfk);
         put("unlimited-schematics", unlimitedSchematics);
         put("keep-plans-respawn", keepPlansOnRespawn);
+        put("bridge-weave", bridgeWeave);
+        put("junction-corner-gate", junctionCornerGate);
         put("extended-zoom", extendedZoom);
         put("unit-hover-hud", showUnitHoverHud);
         put("hide-all-units", hideAllUnits);

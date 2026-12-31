@@ -22,6 +22,7 @@ import clientarf.features.ArfOverlays;
 import clientarf.features.ArfPlanKeeper;
 import clientarf.features.ArfPowerFixer;
 import clientarf.features.ArfRenderFilter;
+import clientarf.features.ArfSmartPlacement;
 import clientarf.features.ArfTransportScan;
 import clientarf.ui.ArfActionLogDialog;
 import clientarf.ui.ArfAutoTransferDialog;
@@ -110,7 +111,10 @@ public class ClientArfMod extends Mod {
         });
 
         Events.run(EventType.Trigger.update, this::onUpdate);
-        Events.run(EventType.Trigger.preDraw, ArfCamera::onPreDraw);
+        Events.run(EventType.Trigger.preDraw, () -> {
+            ArfCamera.onPreDraw();
+            ArfSmartPlacement.onPreDraw();
+        });
         Events.run(EventType.Trigger.draw, this::onDraw);
         Events.run(EventType.Trigger.uiDrawBegin, clientarf.ui.ArfPlayerListEnhancer::onUiDrawBegin);
     }
@@ -342,6 +346,7 @@ public class ClientArfMod extends Mod {
         ArfDirectMove.reset();
         ArfAntiAfk.reset();
         ArfPlanKeeper.reset();
+        ArfSmartPlacement.reset();
         ArfPowerFixer.reset();
         ArfAntiGrief.clear();
         ArfAntiGrief.snapshotWorld();
@@ -373,6 +378,7 @@ public class ClientArfMod extends Mod {
         ArfDirectMove.update();
         ArfAntiAfk.update();
         ArfPlanKeeper.update();
+        ArfSmartPlacement.onUpdate();
         ArfAutoDrill.update();
         clientarf.ui.ArfPlayerListEnhancer.update();
         clientarf.ui.ArfSchematicHighlighter.update();
