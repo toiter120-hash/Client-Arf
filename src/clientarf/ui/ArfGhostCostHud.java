@@ -9,9 +9,11 @@ import arc.scene.event.InputEvent;
 import arc.scene.event.InputListener;
 import arc.scene.event.Touchable;
 import arc.scene.ui.Image;
+import arc.scene.ui.Label;
 import arc.scene.ui.layout.Table;
 import arc.struct.IntSet;
 import arc.struct.Queue;
+import arc.util.Reflect;
 import arc.util.Scaling;
 import arc.util.Time;
 import clientarf.core.ArfSettings;
@@ -30,30 +32,37 @@ import mindustry.type.Item;
 import mindustry.type.ItemStack;
 import mindustry.ui.Styles;
 import mindustry.world.Block;
+import mindustry.world.Tile;
 import mindustry.world.blocks.ConstructBlock;
 import mindustry.world.blocks.storage.CoreBlock;
 
+import java.util.Arrays;
+
 /**
- * Перетаскиваемое HUD-окно (включается в настройках Client-Arf):
- * показывает, какие ресурсы нужны для постройки призраков конструкций
- * (очереди стройки, разрушенных призраков команды и незавершённых строек)
- * и сколько времени уйдёт на их постройку вашим юнитом и всеми строителями команды.
+ * Перетаскиваемое HUD-окно стоимости и времени постройки схем и призраков конструкций:
+ * - отдельно и точно считает схему в руке (selectPlans / linePlans — без конфликта с относительными координатами!);
+ * - для уже поставленных призраков читает точный остаток itemsLeft у ConstructBuild, пропускает уже готовые
+ *   и просто поворачиваемые блоки, использует ванильное округление Math.round(amount * buildCostMultiplier)
+ *   и полную скорость строительства (type.buildSpeed * unit.buildSpeedMultiplier * rules.buildSpeed);
+ * - перестраивает UI ТОЛЬКО при реальном изменении цифр (никакого моргания и прыжков окна!).
  */
 public class ArfGhostCostHud {
-    private static final int MODE_ALL = 0;      // Все призраки (очередь + снесённые + строятся)
-    private static final int MODE_OWN = 1;      // Только очередь игрока + строящиеся
+    private static final int MODE_ALL = 0;      // Все призраки на карте (очередь + снесённые + строятся)
+    private static final int MODE_OWN = 1;      // Только свои (очередь + строящиеся)
     private static final int MODE_BROKEN = 2;   // Только призраки разрушенных построек команды
 
     private Table window;
     private Table content;
-    private arc.scene.ui.Label titleLabel;
+    private Label titleLabel;
 
     private boolean positioned = false;
     private float refreshTimer = 999f;
     private int mode = MODE_ALL;
+    private long lastRenderSignature = Long.MIN_VALUE;
 
     private final IntSet seenTiles = new IntSet();
-    private int[] neededItems = new int[0];
+    private int[] neededMap = new int[0];
+    private int[] neededHand = new int[0];
 
     public void build(Group parent) {
         mode = Mathf.clamp(ArfSettings.getInt("ghosthud-mode", MODE_ALL), MODE_ALL, MODE_BROKEN);
@@ -67,7 +76,7 @@ public class ArfGhostCostHud {
         // Перетаскиваемая шапка окна
         window.table(hdr -> {
             hdr.touchable = Touchable.enabled;
-            titleLabel = hdr.add("[#7dd3fc]≡ Призраки (0)").left().growX().padRight(8f).get();
+            titleLabel = hdr.add("[#7dd3fc]≡ Призраки и схемы").left().growX().padRight(8f).get();
 
             hdr.button(ArfUtils.fitIcon(Icon.refresh), Styles.cleari, 14f, this::resetPosition)
                 .size(24f).padLeft(2f).tooltip("Сбросить позицию окна");
@@ -75,7 +84,7 @@ public class ArfGhostCostHud {
             hdr.button(ArfUtils.fitIcon(Icon.cancel), Styles.cleari, 14f, () -> {
                 ArfSettings.showGhostCostHud = false;
                 ArfSettings.saveToggles();
-            }).size(24f).padLeft(2f).tooltip("Скрыть окно призраков (включается на панели или в настройках)");
+            }).size(24f).padLeft(2f).tooltip("Скрыть окно (включается на панели или в настройках)");
 
             hdr.addListener(new InputListener() {
                 float dragX, dragY;
@@ -96,9 +105,9 @@ public class ArfGhostCostHud {
             });
         }).growX().padBottom(4f).row();
 
-        // Компактный переключатель фильтра источников призраков
+        // Фильтр поставленных призраков
         window.table(tabs -> {
-            addModeBtn(tabs, "Все", MODE_ALL, "Очередь стройки + снесённые призраки + недостроенные блоки");
+            addModeBtn(tabs, "Все", MODE_ALL, "Все призраки команды: очереди + снесённые + недостроенные");
             addModeBtn(tabs, "Мои", MODE_OWN, "Только ваша очередь постройки и строящиеся блоки");
             addModeBtn(tabs, "Снес.", MODE_BROKEN, "Только призраки разрушенных построек команды");
         }).left().padBottom(4f).row();
@@ -109,9 +118,9 @@ public class ArfGhostCostHud {
         window.update(() -> {
             if (!Vars.state.isGame() || !ArfSettings.showGhostCostHud) return;
             refreshTimer += Time.delta;
-            if (refreshTimer >= 15f) { // обновление ~4 раза в секунду + мгновенно при открытии
+            if (refreshTimer >= 12f) { // опрос ~5 раз в секунду, но перерисовка UI только при изменении данных!
                 refreshTimer = 0f;
-                rebuildContent();
+                refreshData(false);
             }
             if (!positioned) {
                 applySavedOrDefaultPos();
@@ -128,36 +137,38 @@ public class ArfGhostCostHud {
         tabs.button(label, Styles.togglet, () -> {
             mode = targetMode;
             ArfSettings.put("ghosthud-mode", mode);
-            refreshTimer = 999f;
-            rebuildContent();
+            refreshData(true);
         }).checked(b -> mode == targetMode).height(24f).padRight(3f).minWidth(54f).tooltip(tip);
     }
 
     public void reset() {
         refreshTimer = 999f;
+        lastRenderSignature = Long.MIN_VALUE;
     }
 
-    private void rebuildContent() {
-        if (content == null || Vars.player == null || Vars.content == null) return;
+    private void refreshData(boolean forceRebuild) {
+        if (content == null || Vars.player == null || Vars.content == null || Vars.world == null) return;
 
         int itemCount = Vars.content.items().size;
-        if (neededItems.length != itemCount) {
-            neededItems = new int[itemCount];
+        if (neededMap.length != itemCount) {
+            neededMap = new int[itemCount];
+            neededHand = new int[itemCount];
         } else {
-            for (int i = 0; i < itemCount; i++) neededItems[i] = 0;
+            Arrays.fill(neededMap, 0);
+            Arrays.fill(neededHand, 0);
         }
         seenTiles.clear();
 
         Team team = Vars.player.team();
-        boolean infinite = Vars.state.rules.infiniteResources;
+        boolean infinite = Vars.state.rules.infiniteResources || team.rules().infiniteResources;
         float costMult = Math.max(0f, Vars.state.rules.buildCostMultiplier);
 
         int countConstruct = 0;
         int countQueued = 0;
         int countBroken = 0;
-        float totalBuildTicks = 0f;
+        float mapBuildTicks = 0f;
 
-        // 1. Незавершённые постройки команды (ConstructBuild) — учитываем только ОСТАТОК ресурсов и времени
+        // 1. Незавершённые постройки команды (ConstructBuild) — читаем ТОЧНЫЙ остаток itemsLeft!
         if (mode == MODE_ALL || mode == MODE_OWN) {
             for (Building b : Groups.build) {
                 if (b.team != team) continue;
@@ -171,67 +182,53 @@ public class ArfGhostCostHud {
 
                     countConstruct++;
                     float blockTicks = cb.buildCost > 0f ? cb.buildCost : (cb.current.buildTime * costMult);
-                    totalBuildTicks += blockTicks * rem;
-                    addBlockCost(cb.current, costMult, rem, infinite);
+                    mapBuildTicks += blockTicks * rem;
+                    addConstructRemainingCost(cb, costMult, rem, infinite, neededMap);
                 }
             }
         }
 
-        // 2. Очередь постройки игрока (+ предпросмотр схемы/линии в руке и очереди союзников в режиме «Все»)
+        // 2. Поставленная очередь постройки игрока (unit.plans + lastPlans если игрок пересел в не-строителя)
         if (mode == MODE_ALL || mode == MODE_OWN) {
             Unit myUnit = Vars.player.unit();
-            if (myUnit != null && myUnit.plans != null) {
+            boolean hadUnitPlans = false;
+            if (myUnit != null && myUnit.plans != null && !myUnit.plans.isEmpty()) {
+                hadUnitPlans = true;
                 for (BuildPlan p : myUnit.plans) {
-                    if (p == null || p.breaking || p.block == null) continue;
+                    if (!isCountableMapPlan(p, team)) continue;
                     int key = Point2.pack(p.x, p.y);
                     if (!seenTiles.add(key)) continue;
 
                     countQueued++;
-                    totalBuildTicks += p.block.buildTime * costMult;
-                    addBlockCost(p.block, costMult, 1f, infinite);
+                    mapBuildTicks += p.block.buildTime * costMult;
+                    addFullBlockCost(p.block, costMult, infinite, neededMap);
+                }
+            } else if (!hadUnitPlans && Vars.control != null && Vars.control.input != null && Vars.control.input.lastPlans != null) {
+                for (BuildPlan p : Vars.control.input.lastPlans) {
+                    if (!isCountableMapPlan(p, team)) continue;
+                    int key = Point2.pack(p.x, p.y);
+                    if (!seenTiles.add(key)) continue;
+
+                    countQueued++;
+                    mapBuildTicks += p.block.buildTime * costMult;
+                    addFullBlockCost(p.block, costMult, infinite, neededMap);
                 }
             }
 
-            if (Vars.control != null && Vars.control.input != null) {
-                if (Vars.control.input.selectPlans != null) {
-                    for (int i = 0; i < Vars.control.input.selectPlans.size; i++) {
-                        BuildPlan p = Vars.control.input.selectPlans.get(i);
-                        if (p == null || p.breaking || p.block == null) continue;
-                        int key = Point2.pack(p.x, p.y);
-                        if (!seenTiles.add(key)) continue;
-
-                        countQueued++;
-                        totalBuildTicks += p.block.buildTime * costMult;
-                        addBlockCost(p.block, costMult, 1f, infinite);
-                    }
-                }
-                if (Vars.control.input.linePlans != null) {
-                    for (int i = 0; i < Vars.control.input.linePlans.size; i++) {
-                        BuildPlan p = Vars.control.input.linePlans.get(i);
-                        if (p == null || p.breaking || p.block == null) continue;
-                        int key = Point2.pack(p.x, p.y);
-                        if (!seenTiles.add(key)) continue;
-
-                        countQueued++;
-                        totalBuildTicks += p.block.buildTime * costMult;
-                        addBlockCost(p.block, costMult, 1f, infinite);
-                    }
-                }
-            }
-
+            // В режиме «Все» добавляем также очереди союзных игроков и союзных ИИ-строителей (Poly/Mega)
             if (mode == MODE_ALL) {
                 for (Player pl : Groups.player) {
                     if (pl == null || pl == Vars.player || pl.team() != team) continue;
                     Unit u = pl.unit();
                     if (u == null || u.plans == null) continue;
                     for (BuildPlan p : u.plans) {
-                        if (p == null || p.breaking || p.block == null) continue;
+                        if (!isCountableMapPlan(p, team)) continue;
                         int key = Point2.pack(p.x, p.y);
                         if (!seenTiles.add(key)) continue;
 
                         countQueued++;
-                        totalBuildTicks += p.block.buildTime * costMult;
-                        addBlockCost(p.block, costMult, 1f, infinite);
+                        mapBuildTicks += p.block.buildTime * costMult;
+                        addFullBlockCost(p.block, costMult, infinite, neededMap);
                     }
                 }
             }
@@ -245,76 +242,217 @@ public class ArfGhostCostHud {
                 for (int i = 0; i < teamPlans.size; i++) {
                     Teams.BlockPlan bp = teamPlans.get(i);
                     if (bp == null || bp.removed || bp.block == null) continue;
+                    Tile tile = Vars.world.tile(bp.x, bp.y);
+                    if (tile != null && tile.block() == bp.block && tile.build != null && tile.build.team == team) continue;
                     int key = Point2.pack(bp.x, bp.y);
                     if (!seenTiles.add(key)) continue;
 
                     countBroken++;
-                    totalBuildTicks += bp.block.buildTime * costMult;
-                    addBlockCost(bp.block, costMult, 1f, infinite);
+                    mapBuildTicks += bp.block.buildTime * costMult;
+                    addFullBlockCost(bp.block, costMult, infinite, neededMap);
                 }
             }
         }
 
-        int totalGhosts = countConstruct + countQueued + countBroken;
-        if (titleLabel != null) {
-            titleLabel.setText("[#7dd3fc]≡ Призраки (" + totalGhosts + ")");
+        // 4. ОТДЕЛЬНО считаем схему / линию, которую игрок держит в руке (selectPlans имеют ОТНОСИТЕЛЬНЫЕ координаты!)
+        int countHand = 0;
+        float handBuildTicks = 0f;
+        if (Vars.control != null && Vars.control.input != null) {
+            if (Vars.control.input.selectPlans != null && !Vars.control.input.selectPlans.isEmpty()) {
+                for (int i = 0; i < Vars.control.input.selectPlans.size; i++) {
+                    BuildPlan p = Vars.control.input.selectPlans.get(i);
+                    if (p == null || p.breaking || p.block == null) continue;
+                    countHand++;
+                    handBuildTicks += p.block.buildTime * costMult;
+                    addFullBlockCost(p.block, costMult, infinite, neededHand);
+                }
+            } else if (Vars.control.input.linePlans != null && !Vars.control.input.linePlans.isEmpty()) {
+                for (int i = 0; i < Vars.control.input.linePlans.size; i++) {
+                    BuildPlan p = Vars.control.input.linePlans.get(i);
+                    if (p == null || p.breaking || p.block == null) continue;
+                    countHand++;
+                    handBuildTicks += p.block.buildTime * costMult;
+                    addFullBlockCost(p.block, costMult, infinite, neededHand);
+                }
+            }
         }
 
-        content.clear();
-        if (totalGhosts == 0) {
-            content.add("[lightgray]Призраков конструкций нет").left().pad(2f).row();
-            repackPreservingTopLeft();
-            return;
-        }
-
-        // Краткая разбивка по типам
-        StringBuilder breakdown = new StringBuilder("[lightgray]");
-        if (countQueued > 0) breakdown.append("Очередь: [white]").append(countQueued).append("[lightgray]  ");
-        if (countBroken > 0) breakdown.append("Снес.: [white]").append(countBroken).append("[lightgray]  ");
-        if (countConstruct > 0) breakdown.append("Строятся: [white]").append(countConstruct);
-        content.add(breakdown.toString().trim()).left().padBottom(4f).row();
-
-        // Расчёт времени постройки
+        // Вычисляем скорости строительства (с учётом buildSpeedMultiplier от овердрайва/статусов и правил карты!)
         float ruleBuildSpeed = Math.max(0.01f, Vars.state.rules.buildSpeed(team));
         Unit myUnit = Vars.player.unit();
-        boolean playerCanBuild = myUnit != null && myUnit.type != null && myUnit.type.buildSpeed > 0.001f;
-        float playerSpeed = playerCanBuild ? myUnit.type.buildSpeed : 1f;
+        boolean playerCanBuild = myUnit != null && !myUnit.dead() && myUnit.type != null && myUnit.type.buildSpeed > 0.001f;
+        float playerSpeed = playerCanBuild ? (myUnit.type.buildSpeed * Math.max(0.01f, myUnit.buildSpeedMultiplier)) : 1f;
 
         float totalTeamBuildSpeed = 0f;
         int teamBuilders = 0;
         for (Unit u : Groups.unit) {
             if (u.team == team && !u.dead() && u.type != null && u.type.buildSpeed > 0.001f) {
-                totalTeamBuildSpeed += u.type.buildSpeed;
+                totalTeamBuildSpeed += u.type.buildSpeed * Math.max(0.01f, u.buildSpeedMultiplier);
                 teamBuilders++;
             }
         }
 
-        final float mySeconds = (totalBuildTicks / 60f) / (playerSpeed * ruleBuildSpeed);
-        final int fTeamBuilders = teamBuilders;
-        final boolean fShowTeam = teamBuilders > 1 && totalTeamBuildSpeed > playerSpeed + 0.01f;
-        final float fTeamSeconds = fShowTeam ? (totalBuildTicks / 60f) / (totalTeamBuildSpeed * ruleBuildSpeed) : 0f;
-
-        content.table(timeBox -> {
-            timeBox.left();
-            String speedNote = playerCanBuild
-                ? String.format(java.util.Locale.US, "%.1fx", playerSpeed * ruleBuildSpeed)
-                : "баз. 1.0x";
-            timeBox.add("[lightgray]Время (вы, " + speedNote + "): [accent]" + formatDuration(mySeconds)).left().row();
-
-            if (fShowTeam) {
-                timeBox.add("[lightgray]Все строители (" + fTeamBuilders + "): [lime]" + formatDuration(fTeamSeconds)).left().row();
-            }
-        }).left().padBottom(5f).row();
-
-        // Таблица требуемых ресурсов (2 колонки, иконка + нужно / в ядре + нехватка)
         CoreBlock.CoreBuild core = team.core();
-        boolean anyMissing = false;
-        int shownItems = 0;
 
+        // Считаем сигнатуру текущего состояния — НЕ пересобираем таблицу, если ничего не поменялось!
+        long sig = 17L;
+        sig = sig * 31L + mode;
+        sig = sig * 31L + countConstruct;
+        sig = sig * 31L + countQueued;
+        sig = sig * 31L + countBroken;
+        sig = sig * 31L + countHand;
+        sig = sig * 31L + teamBuilders;
+        sig = sig * 31L + Math.round(mapBuildTicks * 0.2f);
+        sig = sig * 31L + Math.round(handBuildTicks * 0.2f);
+        sig = sig * 31L + Math.round(playerSpeed * 20f);
+        sig = sig * 31L + Math.round(totalTeamBuildSpeed * 20f);
+        for (int i = 0; i < itemCount; i++) {
+            int nm = neededMap[i];
+            int nh = neededHand[i];
+            if (nm > 0 || nh > 0) {
+                int have = (core != null && core.items != null) ? core.items.get(i) : 0;
+                sig = sig * 31L + nm;
+                sig = sig * 31L + nh * 7L;
+                sig = sig * 31L + (have / 5); // сглаживаем мелкий шум ядра на ±1-4, при этом точно обновляя границу хватки
+                sig = sig * 31L + ((have >= nm ? 1 : 0) + (have >= nh ? 2 : 0));
+            }
+        }
+
+        if (!forceRebuild && sig == lastRenderSignature) {
+            return;
+        }
+        lastRenderSignature = sig;
+
+        // Перерисовываем содержимое окна
+        int totalMapGhosts = countConstruct + countQueued + countBroken;
+        if (titleLabel != null) {
+            String title = countHand > 0
+                ? "[#7dd3fc]≡ Схема (" + countHand + ") • Карта (" + totalMapGhosts + ")"
+                : "[#7dd3fc]≡ Призраки (" + totalMapGhosts + ")";
+            titleLabel.setText(title);
+        }
+
+        content.clear();
+        content.defaults().left();
+
+        final int fCountHand = countHand;
+        final float fHandTicks = handBuildTicks;
+        final int fCountQueued = countQueued;
+        final int fCountBroken = countBroken;
+        final int fCountConstruct = countConstruct;
+        final float fMapTicks = mapBuildTicks;
+        final int fTeamBuilders = teamBuilders;
+        final float fTeamSpeed = totalTeamBuildSpeed;
+
+        // Секция А: Схема / линия в руке (если игрок держит схему прямо сейчас)
+        if (fCountHand > 0) {
+            content.table(Styles.black5, sec -> {
+                sec.margin(5f);
+                sec.defaults().left();
+                sec.add("[accent]Схема в руке (" + fCountHand + " бл.)").left().padBottom(3f).row();
+                addTimeLines(sec, fHandTicks, playerCanBuild, playerSpeed, ruleBuildSpeed, fTeamBuilders, fTeamSpeed);
+                addItemsGrid(sec, neededHand, core, infinite);
+            }).growX().padBottom(totalMapGhosts > 0 ? 5f : 0f).row();
+        }
+
+        // Секция Б: Поставленные призраки на карте
+        if (totalMapGhosts > 0) {
+            content.table(Styles.black5, sec -> {
+                sec.margin(5f);
+                sec.defaults().left();
+
+                StringBuilder breakdown = new StringBuilder("[#7dd3fc]На карте (" + totalMapGhosts + "): [lightgray]");
+                if (fCountQueued > 0) breakdown.append("очередь [white]").append(fCountQueued).append("[lightgray]  ");
+                if (fCountBroken > 0) breakdown.append("снес. [white]").append(fCountBroken).append("[lightgray]  ");
+                if (fCountConstruct > 0) breakdown.append("строятся [white]").append(fCountConstruct);
+                sec.add(breakdown.toString().trim()).left().padBottom(3f).row();
+
+                addTimeLines(sec, fMapTicks, playerCanBuild, playerSpeed, ruleBuildSpeed, fTeamBuilders, fTeamSpeed);
+                addItemsGrid(sec, neededMap, core, infinite);
+            }).growX().row();
+        } else if (fCountHand == 0) {
+            content.add("[lightgray]Призраков и выбранных схем нет").left().pad(3f).row();
+        }
+
+        repackPreservingTopLeft();
+    }
+
+    /** Проверяет, действительно ли план требует постройки (отсеивает снос, уже построенные и чистый поворот блока). */
+    private static boolean isCountableMapPlan(BuildPlan p, Team team) {
+        if (p == null || p.breaking || p.block == null) return false;
+        if (p.isDone()) return false;
+        if (p.isRotation(team)) return false;
+        Tile t = Vars.world.tile(p.x, p.y);
+        if (t == null) return false;
+        if (t.block() == p.block && t.build != null && t.build.team == team) return false;
+        return true;
+    }
+
+    /** Ванильная формула стоимости блока: Math.round(stack.amount * buildCostMultiplier). */
+    private static void addFullBlockCost(Block block, float costMult, boolean infinite, int[] out) {
+        if (block == null || block.requirements == null) return;
+        for (ItemStack stack : block.requirements) {
+            if (stack == null || stack.item == null || stack.amount <= 0) continue;
+            int amount = infinite ? stack.amount : Math.round(stack.amount * costMult);
+            if (amount > 0 && stack.item.id < out.length) {
+                out[stack.item.id] += amount;
+            }
+        }
+    }
+
+    /** Для строящегося ConstructBuild берёт ТОЧНЫЙ остаток itemsLeft[] (как в движке Mindustry). */
+    private static void addConstructRemainingCost(ConstructBlock.ConstructBuild cb, float costMult, float remFraction, boolean infinite, int[] out) {
+        if (cb == null || cb.current == null || cb.current.requirements == null) return;
+        ItemStack[] reqs = cb.current.requirements;
+
+        if (!infinite) {
+            try {
+                int[] itemsLeft = Reflect.get(ConstructBlock.ConstructBuild.class, cb, "itemsLeft");
+                if (itemsLeft != null && itemsLeft.length == reqs.length) {
+                    for (int i = 0; i < reqs.length; i++) {
+                        ItemStack stack = reqs[i];
+                        int left = itemsLeft[i];
+                        if (stack != null && stack.item != null && left > 0 && stack.item.id < out.length) {
+                            out[stack.item.id] += left;
+                        }
+                    }
+                    return;
+                }
+            } catch (Throwable ignored) {}
+        }
+
+        for (ItemStack stack : reqs) {
+            if (stack == null || stack.item == null || stack.amount <= 0) continue;
+            int total = infinite ? stack.amount : Math.round(stack.amount * costMult);
+            int left = Math.round(total * remFraction);
+            if (left > 0 && stack.item.id < out.length) {
+                out[stack.item.id] += left;
+            }
+        }
+    }
+
+    private static void addTimeLines(Table parent, float buildTicks, boolean playerCanBuild, float playerSpeed, float ruleBuildSpeed, int teamBuilders, float totalTeamBuildSpeed) {
+        float mySeconds = (buildTicks / 60f) / Math.max(0.01f, playerSpeed * ruleBuildSpeed);
+        String speedNote = playerCanBuild
+            ? String.format(java.util.Locale.US, "%.1fx", playerSpeed * ruleBuildSpeed)
+            : "баз. 1.0x";
+        parent.add("[lightgray]Время (вы, " + speedNote + "): [accent]" + formatDuration(mySeconds)).left().row();
+
+        if (teamBuilders > 1 && totalTeamBuildSpeed > playerSpeed + 0.01f) {
+            float teamSeconds = (buildTicks / 60f) / Math.max(0.01f, totalTeamBuildSpeed * ruleBuildSpeed);
+            parent.add("[lightgray]Все строители (" + teamBuilders + "): [lime]" + formatDuration(teamSeconds)).left().row();
+        }
+    }
+
+    private static void addItemsGrid(Table parent, int[] needed, CoreBlock.CoreBuild core, boolean infinite) {
         Table grid = new Table();
         grid.left();
+
+        boolean anyMissing = false;
+        int shown = 0;
+
         for (Item item : Vars.content.items()) {
-            int need = neededItems[item.id];
+            int need = needed[item.id];
             if (need <= 0) continue;
 
             int have = (core != null && core.items != null) ? core.items.get(item) : 0;
@@ -339,32 +477,19 @@ public class ArfGhostCostHud {
                 cell.add(text).left();
             }).left().padRight(10f).padBottom(2f);
 
-            shownItems++;
-            if (shownItems % 2 == 0) grid.row();
+            shown++;
+            if (shown % 2 == 0) grid.row();
         }
 
-        if (shownItems > 0) {
-            content.add(grid).left().padBottom(3f).row();
+        if (shown > 0) {
+            parent.add(grid).left().padTop(3f).padBottom(2f).row();
             if (!infinite) {
-                content.add(anyMissing
+                parent.add(anyMissing
                     ? "[coral]Не хватает ресурсов в ядре"
                     : "[lime]Ресурсов в ядре достаточно").left();
             }
         } else {
-            content.add("[lightgray]Ресурсы не требуются").left();
-        }
-
-        repackPreservingTopLeft();
-    }
-
-    private void addBlockCost(Block block, float costMult, float fraction, boolean infinite) {
-        if (block == null || block.requirements == null) return;
-        for (ItemStack stack : block.requirements) {
-            if (stack == null || stack.item == null || stack.amount <= 0) continue;
-            int amount = infinite
-                ? Math.max(1, Mathf.ceil(stack.amount * fraction))
-                : Math.max(1, Mathf.ceil(stack.amount * costMult * fraction));
-            neededItems[stack.item.id] += amount;
+            parent.add("[lightgray]Ресурсы не требуются").left().padTop(2f);
         }
     }
 

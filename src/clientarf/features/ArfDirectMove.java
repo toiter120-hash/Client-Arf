@@ -24,14 +24,14 @@ import java.util.Arrays;
 
 /**
  * Прямое движение юнита в выбранную точку по клавише Z:
- * - Воздушный юнит (или взлетевший мех) летит напрямую по прямой.
- * - Наземный / шагающий / морской юнит строит оптимальный маршрут (8-направленный A* со сглаживанием)
- *   с обходом стен, воды и препятствий и авто-перестроением при появлении новых блоков.
- * - Имеет высший приоритет: игнорирует все автопилоты (Ассист, Автостройка, Копание и т.д.),
- *   блокировку юнита в свободной камере, Анти-АФК и гашение скольжения.
+ * - Воздушный юнит (или взлетевший мех) летит напрямую на полной скорости.
+ * - Наземный / шагающий / морской юнит строит маршрут A* с учётом реального радиуса хитбокса,
+ *   сильным штрафом за близость к стенам (держится середины проходов, не трётся о стены),
+ *   строгим сглаживанием без задевания углов и живым отталкиванием от стенок при поворотах.
+ * - Игнорирует все автопилоты, блокировки свободной камеры, Анти-АФК, «Без скольжения» и торможение DesktopInput.
  */
 public final class ArfDirectMove {
-    private static final int MAX_ASTAR_EXPANSIONS = 32000;
+    private static final int MAX_ASTAR_EXPANSIONS = 40000;
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
     private static final int[] DY = {0, 0, 1, -1, 1, -1, 1, -1};
     private static final float[] STEP_COST = {1f, 1f, 1f, 1f, 1.4142f, 1.4142f, 1.4142f, 1.4142f};
@@ -51,7 +51,7 @@ public final class ArfDirectMove {
     private static float lastCheckY = 0f;
     private static int repathAttempts = 0;
 
-    // Переиспользуемые буферы A* (обнуляются при смене размера карты)
+    // Переиспользуемые буферы A*
     private static int cachedW = 0;
     private static int cachedH = 0;
     private static float[] gScore;
@@ -96,7 +96,7 @@ public final class ArfDirectMove {
         }
     }
 
-    /** Вызывается при нажатии Z — отправляет юнита к курсору (или отменяет, если Z нажата прямо по текущей цели/юниту). */
+    /** Вызывается при нажатии Z — отправляет юнита к курсору (повторное Z по цели/юниту отменяет). */
     public static void triggerAtCursor() {
         if (!Vars.state.isGame() || Vars.world == null || Vars.player == null || Vars.player.dead()) return;
         Unit unit = Vars.player.unit();
@@ -108,7 +108,6 @@ public final class ArfDirectMove {
         float wx = Mathf.clamp(Core.input.mouseWorldX(), 4f, Math.max(8f, Vars.world.unitWidth() - 4f));
         float wy = Mathf.clamp(Core.input.mouseWorldY(), 4f, Math.max(8f, Vars.world.unitHeight() - 4f));
 
-        // Повторное нажатие Z прямо по текущей точке назначения или по самому юниту — отмена
         if (active && (Mathf.dst(wx, wy, targetX, targetY) < Vars.tilesize * 2.5f
             || Mathf.dst(wx, wy, unit.x, unit.y) < Math.max(Vars.tilesize * 2f, unit.hitSize))) {
             stop(true);
@@ -166,7 +165,6 @@ public final class ArfDirectMove {
             return;
         }
 
-        // Если игрок пересел на другого юнита или взлетел/приземлился — пересчитываем маршрут
         if (unit.id != activeUnitId || unit.isFlying() != lastFlying) {
             startToWorld(unit, targetX, targetY);
             if (!active) return;
@@ -177,18 +175,31 @@ public final class ArfDirectMove {
             return;
         }
 
-        // Продвигаем индекс точек маршрута
+        // Плавное продвижение по точкам + lookahead, чтобы не тормозить на углах
         while (wpIndex < waypoints.size) {
             Vec2 wp = waypoints.get(wpIndex);
             boolean isFinal = (wpIndex == waypoints.size - 1);
             float arriveRadius = isFinal
-                ? Math.max(4f, unit.hitSize * 0.35f)
-                : Math.max(6f, unit.hitSize * 0.65f);
+                ? Math.max(5f, unit.hitSize * 0.45f)
+                : Math.max(10f, unit.hitSize * 0.9f);
             if (unit.within(wp.x, wp.y, arriveRadius)) {
                 wpIndex++;
-            } else {
-                break;
+                continue;
             }
+            // Если следующая точка уже в чистой прямой видимости с запасом от стен — срезаем без остановки
+            if (!isFinal && wpIndex + 1 < waypoints.size && !unit.isFlying()) {
+                Vec2 next = waypoints.get(wpIndex + 1);
+                int ux = Mathf.clamp(unit.tileX(), 0, Vars.world.width() - 1);
+                int uy = Mathf.clamp(unit.tileY(), 0, Vars.world.height() - 1);
+                int nx = Mathf.clamp(Mathf.round(next.x / Vars.tilesize), 0, Vars.world.width() - 1);
+                int ny = Mathf.clamp(Mathf.round(next.y / Vars.tilesize), 0, Vars.world.height() - 1);
+                if (unit.within(wp.x, wp.y, Math.max(24f, unit.hitSize * 2f))
+                    && hasSafeClearLine(unit, ux, uy, nx, ny, calcHardRadius(unit))) {
+                    wpIndex++;
+                    continue;
+                }
+            }
+            break;
         }
 
         if (wpIndex >= waypoints.size) {
@@ -196,18 +207,18 @@ public final class ArfDirectMove {
             return;
         }
 
-        applySteering(unit);
+        applySteering(unit, true);
 
-        // Для наземного юнита проверяем застревание (например, построили стену на пути) и перестраиваем маршрут
+        // Детектор застревания у наземных юнитов
         if (!unit.isFlying()) {
             stuckTimer += Time.delta;
-            if (stuckTimer >= 45f) {
+            if (stuckTimer >= 50f) {
                 stuckTimer = 0f;
                 float moved = Mathf.dst(unit.x, unit.y, lastCheckX, lastCheckY);
                 lastCheckX = unit.x;
                 lastCheckY = unit.y;
 
-                if (moved < 4f) {
+                if (moved < 5f) {
                     repathAttempts++;
                     int goalTx = Mathf.clamp(Mathf.round(targetX / Vars.tilesize), 0, Vars.world.width() - 1);
                     int goalTy = Mathf.clamp(Mathf.round(targetY / Vars.tilesize), 0, Vars.world.height() - 1);
@@ -224,7 +235,7 @@ public final class ArfDirectMove {
 
     /**
      * Вызывается в Trigger.preDraw (ПОСЛЕ DesktopInput.update()), чтобы ванильное гашение скорости
-     * при отпущенных WASD не тормозило и не блокировало движение по Z.
+     * при отпущенных WASD не тормозило юнита между кадрами.
      */
     public static void onPreDraw() {
         if (!active || !Vars.state.isGame() || Vars.state.isPaused() || Vars.player == null || Vars.player.dead()) return;
@@ -235,10 +246,10 @@ public final class ArfDirectMove {
         if (Vars.control != null && Vars.control.input instanceof DesktopInput di) {
             di.movement.setZero();
         }
-        applySteering(unit);
+        applySteering(unit, false);
     }
 
-    private static void applySteering(Unit unit) {
+    private static void applySteering(Unit unit, boolean applyDrive) {
         if (wpIndex >= waypoints.size) return;
         Vec2 wp = waypoints.get(wpIndex);
         boolean isFinal = (wpIndex == waypoints.size - 1);
@@ -248,13 +259,70 @@ public final class ArfDirectMove {
         float dist = Mathf.len(dx, dy);
         if (dist <= 0.01f) return;
 
-        float maxSpd = Math.max(0.5f, unit.speed());
-        float spd = isFinal ? Math.min(maxSpd, Math.max(0.35f, dist * 0.4f)) : maxSpd;
-        Tmp.v1.set(dx / dist * spd, dy / dist * spd);
+        float dirX = dx / dist;
+        float dirY = dy / dist;
 
-        unit.movePref(Tmp.v1);
-        if (!Vars.player.shooting && (unit.isFlying() || unit.type.omniMovement)) {
-            unit.lookAt(wp.x, wp.y);
+        // Живое мягкое отталкивание от стен/углов для наземных и морских юнитов, чтобы не тереться о стенки
+        if (!unit.isFlying() && !unit.type.allowLegStep && Vars.world != null) {
+            float repX = 0f;
+            float repY = 0f;
+            float avoidDist = unit.hitSize * 0.55f + Vars.tilesize * 0.85f;
+            int utx = unit.tileX();
+            int uty = unit.tileY();
+            int rTiles = Math.max(1, Mathf.ceil(avoidDist / Vars.tilesize));
+            int w = Vars.world.width();
+            int h = Vars.world.height();
+
+            for (int oy = -rTiles; oy <= rTiles; oy++) {
+                for (int ox = -rTiles; ox <= rTiles; ox++) {
+                    if (ox == 0 && oy == 0) continue;
+                    int tx = utx + ox;
+                    int ty = uty + oy;
+                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+                    if (isSingleTilePassable(unit, tx, ty)) continue;
+
+                    float tileWx = tx * Vars.tilesize;
+                    float tileWy = ty * Vars.tilesize;
+                    float rx = unit.x - tileWx;
+                    float ry = unit.y - tileWy;
+                    float d = Mathf.len(rx, ry);
+                    if (d > 0.01f && d < avoidDist) {
+                        float strength = (avoidDist - d) / avoidDist;
+                        strength = strength * strength * 1.45f;
+                        repX += (rx / d) * strength;
+                        repY += (ry / d) * strength;
+                    }
+                }
+            }
+
+            if (Math.abs(repX) > 0.01f || Math.abs(repY) > 0.01f) {
+                float combX = dirX + repX;
+                float combY = dirY + repY;
+                float combLen = Mathf.len(combX, combY);
+                if (combLen > 0.05f) {
+                    dirX = combX / combLen;
+                    dirY = combY / combLen;
+                }
+            }
+        }
+
+        float maxSpd = Math.max(0.5f, unit.speed());
+        float spd = isFinal ? Math.min(maxSpd, Math.max(0.45f, dist * 0.45f)) : maxSpd;
+        Tmp.v1.set(dirX * spd, dirY * spd);
+
+        if (unit.isFlying() || unit.type.omniMovement) {
+            // Полный привод без торможения от DesktopInput
+            unit.moveAt(Tmp.v1);
+            if (applyDrive) {
+                float accel = Math.max(0.25f, unit.type.accel * maxSpd * 1.5f);
+                unit.vel.approachDelta(Tmp.v1, accel);
+            }
+            if (!Vars.player.shooting) {
+                unit.lookAt(unit.x + dirX * 32f, unit.y + dirY * 32f);
+            }
+        } else {
+            // Танки и корабли (не-omni): плавный поворот корпуса + полная тяга
+            unit.movePref(Tmp.v1);
         }
     }
 
@@ -271,26 +339,44 @@ public final class ArfDirectMove {
         ArfUtils.toast("[lime]Прибыл в точку (" + tx + ", " + ty + ")");
     }
 
-    // ==================== A* ПОИСК ПУТИ ДЛЯ НАЗЕМНЫХ / МОРСКИХ / ШАГАЮЩИХ ЮНИТОВ ====================
+    // ==================== A* ПОИСК ПУТИ С УЧЁТОМ ХИТБОКСА И ЗАЗОРА ОТ СТЕН ====================
+
+    /** Жёсткий радиус клиренса в тайлах (0 для мелких, 1 для средних/крупных 15-23, 2 для 24-35, 3 для гигантов). */
+    private static int calcHardRadius(Unit unit) {
+        if (unit == null || unit.type == null || unit.type.allowLegStep) return 0;
+        float half = unit.hitSize * 0.5f;
+        if (half <= 7.0f) return 0;
+        return Mathf.clamp(Mathf.ceil((half - 2.5f) / Vars.tilesize), 1, 3);
+    }
 
     private static boolean buildGroundPath(Unit unit, int goalTx, int goalTy, float exactGoalX, float exactGoalY) {
         int w = Vars.world.width();
         int h = Vars.world.height();
         if (w <= 0 || h <= 0) return false;
 
+        int hardR = calcHardRadius(unit);
+        // Пробуем сначала с полным радиусом хитбокса; если проход слишком узкий — запасной проход с меньшим радиусом
+        if (runAStar(unit, goalTx, goalTy, exactGoalX, exactGoalY, w, h, hardR)) {
+            return true;
+        }
+        if (hardR > 0) {
+            return runAStar(unit, goalTx, goalTy, exactGoalX, exactGoalY, w, h, hardR - 1);
+        }
+        return false;
+    }
+
+    private static boolean runAStar(Unit unit, int goalTx, int goalTy, float exactGoalX, float exactGoalY, int w, int h, int hardR) {
         int startTx = Mathf.clamp(unit.tileX(), 0, w - 1);
         int startTy = Mathf.clamp(unit.tileY(), 0, h - 1);
 
-        // Если кликнутый тайл занят стеной/водой — находим ближайший проходимый тайл рядом
-        int snappedGoal = snapToPassable(unit, goalTx, goalTy, w, h, 6);
+        int snappedGoal = snapToPassable(unit, goalTx, goalTy, w, h, 7, hardR);
         if (snappedGoal < 0) return false;
         int gTx = snappedGoal % w;
         int gTy = snappedGoal / w;
 
-        // Если сам юнит стоит на границе непроходимого тайла — стартуем с ближайшего проходимого
         int startIdx = startTy * w + startTx;
-        if (!isPassable(unit, startTx, startTy)) {
-            int snappedStart = snapToPassable(unit, startTx, startTy, w, h, 3);
+        if (!isFootprintPassable(unit, startTx, startTy, w, h, hardR)) {
+            int snappedStart = snapToPassable(unit, startTx, startTy, w, h, 4, hardR);
             if (snappedStart >= 0) {
                 startTx = snappedStart % w;
                 startTy = snappedStart / w;
@@ -306,8 +392,7 @@ public final class ArfDirectMove {
             return true;
         }
 
-        // Быстрая проверка прямой видимости (если путь чистый — A* даже не нужен)
-        if (hasClearLine(unit, startTx, startTy, gTx, gTy)) {
+        if (hasSafeClearLine(unit, startTx, startTy, gTx, gTy, hardR)) {
             waypoints.clear();
             float fx = (gTx == goalTx && gTy == goalTy) ? exactGoalX : gTx * Vars.tilesize;
             float fy = (gTx == goalTx && gTy == goalTy) ? exactGoalY : gTy * Vars.tilesize;
@@ -325,8 +410,8 @@ public final class ArfDirectMove {
         }
         int stamp = stampCounter;
 
-        boolean bigUnit = unit.hitSize > 14f && !unit.type.allowLegStep;
         boolean legUnit = unit.type.allowLegStep;
+        int softMargin = hardR + 1;
 
         heapSize = 0;
         gScore[startIdx] = 0f;
@@ -359,29 +444,35 @@ public final class ArfDirectMove {
 
                 int nIdx = ny * w + nx;
                 if (closedStamp[nIdx] == stamp) continue;
-                if (!isPassable(unit, nx, ny)) continue;
+                if (!isFootprintPassable(unit, nx, ny, w, h, hardR)) continue;
 
-                // Запрещаем срезать углы через стены по диагонали
+                // Запрещаем срезать углы стен по диагонали
                 if (d >= 4) {
-                    if (!isPassable(unit, cx + DX[d], cy) || !isPassable(unit, cx, cy + DY[d])) {
+                    if (!isFootprintPassable(unit, cx + DX[d], cy, w, h, hardR)
+                        || !isFootprintPassable(unit, cx, cy + DY[d], w, h, hardR)) {
                         continue;
                     }
                 }
 
-                float extra = 0f;
+                // Сильный штраф за прижатие к стенам — A* ведёт юнита по центру коридора с запасом!
+                float wallPenalty = 0f;
                 if (legUnit) {
                     Tile nt = Vars.world.tile(nx, ny);
-                    if (nt != null && nt.solid()) extra = 1.5f; // Шагающие предпочитают пустые дороги, но перешагивают блоки при нужде
-                } else if (bigUnit && isNearBlocked(unit, nx, ny, w, h)) {
-                    extra = 2.5f; // Крупные юниты держатся подальше от углов стен
+                    if (nt != null && nt.solid()) wallPenalty = 1.5f;
+                } else {
+                    if (hasBlockedWithin(unit, nx, ny, w, h, softMargin)) {
+                        wallPenalty = 6.5f;
+                    } else if (hasBlockedWithin(unit, nx, ny, w, h, softMargin + 1)) {
+                        wallPenalty = 1.2f;
+                    }
                 }
 
-                float tentativeG = curG + STEP_COST[d] + extra;
+                float tentativeG = curG + STEP_COST[d] + wallPenalty;
                 if (visitedStamp[nIdx] != stamp || tentativeG < gScore[nIdx]) {
                     visitedStamp[nIdx] = stamp;
                     gScore[nIdx] = tentativeG;
                     cameFrom[nIdx] = cur;
-                    float f = tentativeG + octileHeuristic(nx, ny, gTx, gTy) * 1.02f;
+                    float f = tentativeG + octileHeuristic(nx, ny, gTx, gTy) * 1.04f;
                     heapPush(nIdx, f);
                 }
             }
@@ -389,7 +480,6 @@ public final class ArfDirectMove {
 
         if (!found) return false;
 
-        // Восстанавливаем список тайлов от старта до цели
         Seq<Integer> rawPath = new Seq<>();
         int node = goalIdx;
         while (node != -1) {
@@ -399,7 +489,7 @@ public final class ArfDirectMove {
         }
         rawPath.reverse();
 
-        // Сглаживаем ломаную (string-pulling по прямой видимости)
+        // Сглаживание ТОЛЬКО по безопасным линиям, которые не прижимают траекторию к углам стен!
         waypoints.clear();
         int anchor = 0;
         while (anchor < rawPath.size - 1) {
@@ -407,11 +497,11 @@ public final class ArfDirectMove {
             int ay = rawPath.get(anchor) / w;
             int farthest = anchor + 1;
 
-            int maxLook = Math.min(rawPath.size - 1, anchor + 28);
+            int maxLook = Math.min(rawPath.size - 1, anchor + 32);
             for (int probe = maxLook; probe > anchor + 1; probe--) {
                 int px = rawPath.get(probe) % w;
                 int py = rawPath.get(probe) / w;
-                if (hasClearLine(unit, ax, ay, px, py)) {
+                if (hasSafeClearLine(unit, ax, ay, px, py, hardR)) {
                     farthest = probe;
                     break;
                 }
@@ -421,7 +511,7 @@ public final class ArfDirectMove {
             int tx = nextNode % w;
             int ty = nextNode / w;
             boolean isEnd = (farthest == rawPath.size - 1);
-            if (isEnd && gTx == goalTx && gTy == goalTy) {
+            if (isEnd && gTx == goalTx && gTy == goalTy && !hasBlockedWithin(unit, tx, ty, w, h, hardR)) {
                 waypoints.add(new Vec2(exactGoalX, exactGoalY));
             } else {
                 waypoints.add(new Vec2(tx * Vars.tilesize, ty * Vars.tilesize));
@@ -436,7 +526,7 @@ public final class ArfDirectMove {
         return true;
     }
 
-    private static boolean isPassable(Unit unit, int tx, int ty) {
+    private static boolean isSingleTilePassable(Unit unit, int tx, int ty) {
         Tile t = Vars.world.tile(tx, ty);
         if (t == null) return false;
 
@@ -452,19 +542,36 @@ public final class ArfDirectMove {
         return !t.solid() && !(t.floor().isDeep() && unit.canDrown());
     }
 
-    private static boolean isNearBlocked(Unit unit, int tx, int ty, int w, int h) {
-        for (int d = 0; d < 4; d++) {
-            int nx = tx + DX[d];
-            int ny = ty + DY[d];
-            if (nx < 0 || ny < 0 || nx >= w || ny >= h || !isPassable(unit, nx, ny)) {
-                return true;
+    private static boolean isFootprintPassable(Unit unit, int tx, int ty, int w, int h, int radius) {
+        if (radius <= 0) return isSingleTilePassable(unit, tx, ty);
+        for (int dy = -radius; dy <= radius; dy++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                int nx = tx + dx;
+                int ny = ty + dy;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) return false;
+                if (!isSingleTilePassable(unit, nx, ny)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Проверяет, есть ли препятствия в квадрате [-r..r] вокруг тайла (включая углы). */
+    private static boolean hasBlockedWithin(Unit unit, int tx, int ty, int w, int h, int r) {
+        for (int dy = -r; dy <= r; dy++) {
+            for (int dx = -r; dx <= r; dx++) {
+                if (dx == 0 && dy == 0) continue;
+                int nx = tx + dx;
+                int ny = ty + dy;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h || !isSingleTilePassable(unit, nx, ny)) {
+                    return true;
+                }
             }
         }
         return false;
     }
 
-    private static int snapToPassable(Unit unit, int gx, int gy, int w, int h, int maxRadius) {
-        if (isPassable(unit, gx, gy)) return gy * w + gx;
+    private static int snapToPassable(Unit unit, int gx, int gy, int w, int h, int maxRadius, int hardR) {
+        if (isFootprintPassable(unit, gx, gy, w, h, hardR)) return gy * w + gx;
         int bestIdx = -1;
         int bestDist2 = Integer.MAX_VALUE;
         for (int r = 1; r <= maxRadius; r++) {
@@ -474,7 +581,7 @@ public final class ArfDirectMove {
                     int nx = gx + dx;
                     int ny = gy + dy;
                     if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                    if (isPassable(unit, nx, ny)) {
+                    if (isFootprintPassable(unit, nx, ny, w, h, hardR)) {
                         int d2 = dx * dx + dy * dy;
                         if (d2 < bestDist2) {
                             bestDist2 = d2;
@@ -488,11 +595,14 @@ public final class ArfDirectMove {
         return -1;
     }
 
-    /** Проверяет прямую проходимость отрезка между двумя тайлами (с учётом диагональных углов и ширины юнита). */
-    private static boolean hasClearLine(Unit unit, int x0, int y0, int x1, int y1) {
-        boolean bigUnit = unit.hitSize > 14f && !unit.type.allowLegStep;
+    /**
+     * Строгая проверка прямой видимости с запасом от стен (safeRadius = hardR + 1 для промежуточных тайлов),
+     * чтобы сглаживание НИКОГДА не притягивало диагональный путь к углам стен!
+     */
+    private static boolean hasSafeClearLine(Unit unit, int x0, int y0, int x1, int y1, int hardR) {
         int w = Vars.world.width();
         int h = Vars.world.height();
+        int safeR = unit.type.allowLegStep ? 0 : (hardR + 1);
 
         int dx = Math.abs(x1 - x0);
         int dy = Math.abs(y1 - y0);
@@ -503,10 +613,10 @@ public final class ArfDirectMove {
         int cx = x0;
         int cy = y0;
         while (true) {
-            if (!isPassable(unit, cx, cy)) return false;
-            if (bigUnit && (cx != x0 || cy != y0) && (cx != x1 || cy != y1) && isNearBlocked(unit, cx, cy, w, h)) {
-                return false;
-            }
+            boolean endpoint = (cx == x0 && cy == y0) || (cx == x1 && cy == y1);
+            int checkR = endpoint ? hardR : safeR;
+            if (!isFootprintPassable(unit, cx, cy, w, h, checkR)) return false;
+
             if (cx == x1 && cy == y1) return true;
 
             int e2 = err * 2;
@@ -520,9 +630,12 @@ public final class ArfDirectMove {
                 err += dx;
                 ny += sy;
             }
-            // Проверка углов при диагональном шаге
+            // Суперпокрытие диагонального шага: оба смежных ортогональных тайла обязаны быть свободны с запасом
             if (nx != cx && ny != cy) {
-                if (!isPassable(unit, nx, cy) || !isPassable(unit, cx, ny)) return false;
+                if (!isFootprintPassable(unit, nx, cy, w, h, safeR)
+                    || !isFootprintPassable(unit, cx, ny, w, h, safeR)) {
+                    return false;
+                }
             }
             cx = nx;
             cy = ny;
@@ -618,7 +731,6 @@ public final class ArfDirectMove {
             prevY = wp.y;
         }
 
-        // Пульсирующая метка цели
         Vec2 end = waypoints.peek();
         float pulse = (5f + Mathf.absin(Time.globalTime, 5f, 3.5f)) * Mathf.clamp(worldPerPx * 3.5f, 1f, 4f);
         Lines.stroke(stroke * 1.15f, lineCol);
@@ -626,7 +738,6 @@ public final class ArfDirectMove {
         Lines.line(end.x - pulse * 0.7f, end.y, end.x + pulse * 0.7f, end.y);
         Lines.line(end.x, end.y - pulse * 0.7f, end.x, end.y + pulse * 0.7f);
 
-        // Подпись координат с адаптивным масштабом
         Font font = Fonts.outline;
         boolean prevInt = font.usesIntegerPositions();
         font.setUseIntegerPositions(false);
